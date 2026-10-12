@@ -195,7 +195,7 @@ export function ImageGuidelinesTab() {
                         500 × 500 px
                       </td>
                       <td className="py-4 px-5 text-xs text-muted-foreground">
-                        Square or transparent PNG. Fits circle edge-to-edge without borders.
+                        Square PNG or JPG with a solid background. Fits circle edge-to-edge without borders.
                       </td>
                     </tr>
 
@@ -275,7 +275,7 @@ export function ImageGuidelinesTab() {
                         600 × 400 px
                       </td>
                       <td className="py-4 px-5 text-xs text-muted-foreground">
-                        Transparent PNG recommended with logo centered.
+                        Logo with a solid background, centered (PNG or JPG) — no transparency.
                       </td>
                     </tr>
 
@@ -291,7 +291,7 @@ export function ImageGuidelinesTab() {
                         600 × 400 px
                       </td>
                       <td className="py-4 px-5 text-xs text-muted-foreground">
-                        Transparent PNG recommended with logo centered.
+                        Logo with a solid background, centered (PNG or JPG) — no transparency.
                       </td>
                     </tr>
 
@@ -405,7 +405,7 @@ export function ImageGuidelinesTab() {
                         600 × 400 px
                       </td>
                       <td className="py-4 px-5 text-xs text-muted-foreground">
-                        Transparent PNG recommended with logo centered.
+                        Logo with a solid background, centered (PNG or JPG) — no transparency.
                       </td>
                     </tr>
 
@@ -500,10 +500,10 @@ export function ImageGuidelinesTab() {
           <div className="p-4 rounded-xl bg-card border border-foreground/10 space-y-1.5">
             <div className="flex items-center gap-2 text-primary font-bold text-xs">
               <CheckCircle2 size={16} />
-              <span>Transparent Logos</span>
+              <span>Logos with Background</span>
             </div>
             <p className="text-xs text-muted-foreground">
-              Always upload logos in <strong>PNG</strong> format with a transparent background so they seamlessly adapt to both Light and Dark themes.
+              Always upload logos <strong>with a solid background</strong> (PNG or JPG) — no transparency. This way your logo keeps its own look and stays unique in both Light and Dark themes.
             </p>
           </div>
 
