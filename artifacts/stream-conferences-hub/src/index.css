@@ -3,8 +3,8 @@
 @import 'tw-animate-css';
 
 /* Global typography and scale for the entire admin panel */
-*, *::before, *::after {
-  font-family: 'Times New Roman', Times, serif !important;
+body, button, input, select, textarea {
+  font-family: 'Times New Roman', Times, serif;
 }
 
 html {
@@ -12,6 +12,13 @@ html {
   scroll-behavior: smooth;
 }
 @plugin "@tailwindcss/typography";
+
+/* Ensure bold text inside prose/rich-text inherits custom colors (e.g. red/blue highlights) */
+.prose strong,
+.prose b,
+.prose :where(strong) {
+  color: inherit !important;
+}
 
 @custom-variant dark (&:is(.dark *));
 

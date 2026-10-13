@@ -309,6 +309,183 @@ function decodeHtmlEntities(raw: string): string {
   return raw;
 }
 
+// Intercepts and transforms Microsoft Word, Google Docs, and rich-text lists into semantic <ul>/<ol> and <li>
+function cleanAndTransformPastedHtml(html: string): string {
+  if (!html) return html;
+
+  const isWordOrList =
+    /mso-|MsoList|MsoNormal|xmlns:w=|xmlns:o=/i.test(html) ||
+    /[•·▪▫◦⁃]/.test(html);
+
+  if (!isWordOrList) {
+    return html;
+  }
+
+  // Pre-clean conditional comments and XML wrappers so inner marker elements can be inspected
+  const precleaned = html
+    .replace(/<style[\s\S]*?<\/style>/gi, '')
+    .replace(/<!--\[if[\s\S]*?-->/gi, '')
+    .replace(/<!\[if[^\]]*\]>/gi, '')
+    .replace(/<!\[endif\]>/gi, '')
+    .replace(/<o:p>[\s\S]*?<\/o:p>/gi, '')
+    .replace(/<xml>[\s\S]*?<\/xml>/gi, '')
+    .replace(/<\?xml:namespace[\s\S]*?>/gi, '');
+
+  try {
+    const parser = new DOMParser();
+    const doc = parser.parseFromString(precleaned, 'text/html');
+    const root = doc.body;
+    if (!root) return precleaned;
+
+    const processContainer = (parent: Element) => {
+      const children = Array.from(parent.children);
+      let currentList: { type: 'ul' | 'ol'; element: HTMLElement } | null = null;
+
+      for (let i = 0; i < children.length; i++) {
+        const child = children[i] as HTMLElement;
+
+        // If this child contains block containers, recurse
+        if ((child.tagName === 'DIV' || child.tagName === 'SECTION' || child.tagName === 'ARTICLE') && child.children.length > 0) {
+          const isDivList = /MsoListParagraph/i.test(child.className || '') || /mso-list:/i.test(child.getAttribute('style') || '');
+          if (!isDivList) {
+            currentList = null;
+            processContainer(child);
+            continue;
+          }
+        }
+
+        const className = child.className || '';
+        const style = child.getAttribute('style') || '';
+        const isMsoList =
+          /MsoListParagraph/i.test(className) ||
+          /mso-list:/i.test(style) ||
+          !!child.querySelector('[style*="mso-list:Ignore"]');
+
+        const rawText = child.textContent || '';
+        const trimmedText = rawText.trim();
+
+        // Check if starts with bullet symbol or numbered list marker
+        const bulletMatch = trimmedText.match(/^([•·▪▫◦⁃*-])\s*/);
+        const numberMatch = trimmedText.match(/^(\d+|[a-zA-Z])[\.\)]\s+/);
+
+        if (isMsoList || bulletMatch || numberMatch) {
+          let isOrdered = false;
+          const ignoreSpan = child.querySelector('[style*="mso-list:Ignore"]');
+          if (ignoreSpan) {
+            const marker = ignoreSpan.textContent?.trim() || '';
+            if (/^(\d+|[a-zA-Z])[\.\)]/i.test(marker)) {
+              isOrdered = true;
+            }
+            ignoreSpan.remove();
+          } else if (numberMatch) {
+            isOrdered = true;
+          }
+
+          const listType = isOrdered ? 'ol' : 'ul';
+
+          // Clean leading bullet or number marker from inner HTML
+          let innerHtml = child.innerHTML.trim();
+          if (bulletMatch) {
+            innerHtml = innerHtml.replace(/^([•·▪▫◦⁃*-]|&bull;|&#8226;|&#183;)\s*(&nbsp;)?/i, '').trim();
+          } else if (numberMatch) {
+            innerHtml = innerHtml.replace(/^(\d+|[a-zA-Z])[\.\)]\s*(&nbsp;)?/i, '').trim();
+          }
+
+          // Clean proprietary mso- CSS properties
+          innerHtml = innerHtml.replace(/style="([^"]*)"/gi, (_match, s) => {
+            const cleanedStyle = s.replace(/mso-[^;"]+;?/gi, '').trim();
+            return cleanedStyle ? `style="${cleanedStyle}"` : '';
+          });
+
+          // If current list type matches, append <li> to it, otherwise create a new list element
+          if (!currentList || currentList.type !== listType) {
+            const listEl: HTMLElement = doc.createElement(listType);
+            child.parentNode?.insertBefore(listEl, child);
+            currentList = { type: listType, element: listEl };
+          }
+
+          const li = doc.createElement('li');
+          li.innerHTML = innerHtml || '&nbsp;';
+          currentList.element.appendChild(li);
+          child.remove();
+        } else {
+          currentList = null;
+          child.querySelectorAll('*').forEach((subEl) => {
+            const subStyle = subEl.getAttribute('style');
+            if (subStyle && /mso-/i.test(subStyle)) {
+              const cleanedSub = subStyle.replace(/mso-[^;"]+;?/gi, '').trim();
+              if (cleanedSub) {
+                subEl.setAttribute('style', cleanedSub);
+              } else {
+                subEl.removeAttribute('style');
+              }
+            }
+          });
+        }
+      }
+    };
+
+    processContainer(root);
+
+    return root.innerHTML;
+  } catch (err) {
+    console.error('Error transforming Word pasted HTML:', err);
+    return precleaned;
+  }
+}
+
+// Converts plain text containing multiple bulleted or numbered lines into semantic HTML lists
+function transformPlainTextToHtml(text: string): string | null {
+  if (!text) return null;
+  const lines = text.split(/\r?\n/);
+  if (lines.length < 2) return null;
+
+  let hasAnyList = false;
+  let htmlResult = '';
+  let currentList: { type: 'ul' | 'ol'; items: string[] } | null = null;
+
+  const flushList = () => {
+    if (currentList) {
+      htmlResult += `<${currentList.type}>${currentList.items.map((item) => `<li>${item}</li>`).join('')}</${currentList.type}>`;
+      currentList = null;
+    }
+  };
+
+  for (const rawLine of lines) {
+    const line = rawLine.trim();
+    if (!line) {
+      flushList();
+      continue;
+    }
+
+    const bulletMatch = line.match(/^[•·▪▫◦⁃*-]\s+(.*)$/);
+    const numberMatch = line.match(/^(\d+|[a-zA-Z])[\.\)]\s+(.*)$/);
+
+    if (bulletMatch) {
+      hasAnyList = true;
+      if (!currentList || currentList.type !== 'ul') {
+        flushList();
+        currentList = { type: 'ul', items: [] };
+      }
+      currentList.items.push(bulletMatch[1]);
+    } else if (numberMatch) {
+      hasAnyList = true;
+      if (!currentList || currentList.type !== 'ol') {
+        flushList();
+        currentList = { type: 'ol', items: [] };
+      }
+      currentList.items.push(numberMatch[2]);
+    } else {
+      flushList();
+      htmlResult += `<p>${line}</p>`;
+    }
+  }
+
+  flushList();
+
+  return hasAnyList ? htmlResult : null;
+}
+
 function ToolbarButton({ onClick, active, title, children }: { onClick: () => void; active?: boolean; title: string; children: React.ReactNode }) {
   return (
     <button
@@ -362,6 +539,8 @@ export function RichTextEditor({ value, content, onChange, placeholder, minHeigh
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
 
+  const editorRef = useRef<any>(null);
+
   const editor = useEditor({
     extensions: [
       StarterKit.configure({ heading: { levels: [1, 2, 3, 4, 5, 6] } }),
@@ -379,11 +558,32 @@ export function RichTextEditor({ value, content, onChange, placeholder, minHeigh
       Placeholder.configure({ placeholder: placeholder || 'Write something...' }),
     ],
     content: parsedContent,
+    editorProps: {
+      transformPastedHTML(html) {
+        return cleanAndTransformPastedHtml(html);
+      },
+      handlePaste(view, event) {
+        const types = event.clipboardData?.types || [];
+        const hasHtml = Array.from(types).includes('text/html');
+        if (!hasHtml) {
+          const text = event.clipboardData?.getData('text/plain') || '';
+          const convertedHtml = transformPlainTextToHtml(text);
+          if (convertedHtml) {
+            event.preventDefault();
+            editorRef.current?.commands.insertContent(convertedHtml);
+            return true;
+          }
+        }
+        return false;
+      },
+    },
     onUpdate: ({ editor: ed }) => {
       isLocalChange.current = true;
       onChange(ed.getHTML());
     },
   });
+
+  editorRef.current = editor;
 
   // Keep the editor in sync when the value changes externally (e.g. loading edit data)
   useEffect(() => {
@@ -409,7 +609,21 @@ export function RichTextEditor({ value, content, onChange, placeholder, minHeigh
   const handleFontFamilyChange = (val: string) => {
     if (!editor) return;
     if (!val || val === FONT_FAMILIES[0].value) {
-      (editor.chain().focus() as any).unsetMark('fontFamily').run();
+      if (editor.state.selection.empty) {
+        const { $from } = editor.state.selection;
+        if ($from.parent.textContent.length > 0) {
+          editor
+            .chain()
+            .focus()
+            .setTextSelection({ from: $from.start(), to: $from.end() })
+            .unsetMark('fontFamily')
+            .run();
+        } else {
+          (editor.chain().focus() as any).unsetMark('fontFamily').run();
+        }
+      } else {
+        (editor.chain().focus() as any).unsetMark('fontFamily').run();
+      }
       return;
     }
 
@@ -757,6 +971,10 @@ export function RichTextEditor({ value, content, onChange, placeholder, minHeigh
       />
       <style>{`
         .tiptap { min-height: ${minHeight}px; padding: 14px 18px; outline: none; font-family: 'Times New Roman', Times, serif; }
+        .tiptap strong, .tiptap b { color: inherit !important; font-weight: bold; }
+        .tiptap em, .tiptap i { color: inherit; }
+        .tiptap u { color: inherit; }
+        .tiptap s { color: inherit; }
         .tiptap p { margin: 0.4em 0; line-height: 1.6; }
         .tiptap h1 { font-size: 1.8rem; font-weight: 800; margin: 0.6em 0 0.3em; line-height: 1.3; }
         .tiptap h2 { font-size: 1.45rem; font-weight: 700; margin: 0.6em 0 0.3em; line-height: 1.35; }
