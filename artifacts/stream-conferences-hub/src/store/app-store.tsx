@@ -377,7 +377,7 @@ interface AppStoreValue {
   eventCohorts: CourseCohort[];
   eventCohortsLoading: boolean;
   loadCohorts: () => Promise<void>;
-  createCohort: (payload: Partial<CourseCohort>) => Promise<void>;
+  createCohort: (payload: Partial<CourseCohort>) => Promise<CourseCohort | null>;
   updateCohort: (cohortId: string, payload: Partial<CourseCohort>) => Promise<void>;
   setCurrentCohort: (cohortId: string) => Promise<void>;
   deleteCohort: (cohortId: string) => Promise<void>;
@@ -802,50 +802,53 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
         ...baseEventPage,
         title: activeCohort.title || baseEventPage.title,
         subdomain: activeCohort.subdomain || activeCohort.content?.subdomain || baseEventPage.subdomain || '',
-        startDate: activeCohort.startDate || baseEventPage.startDate || '',
-        endDate: activeCohort.endDate || baseEventPage.endDate || '',
-        eventDate: activeCohort.startDate || baseEventPage.eventDate || '',
-        assignedMentor: activeCohort.assignedMentor || baseEventPage.assignedMentor || null,
-        description: activeCohort.content?.description || baseEventPage.description || '',
-        location: activeCohort.content?.location || baseEventPage.location || '',
-        venue: activeCohort.content?.venue || baseEventPage.venue || '',
-        venueAddress: activeCohort.content?.venueAddress || baseEventPage.venueAddress || '',
-        venueMapUrl: activeCohort.content?.venueMapUrl || baseEventPage.venueMapUrl || '',
-        speakers: (Array.isArray(activeCohort.content?.speakers) && activeCohort.content.speakers.length > 0) ? activeCohort.content.speakers : (baseEventPage.speakers || []),
-        tracks: (Array.isArray(activeCohort.content?.tracks) && activeCohort.content.tracks.length > 0) ? activeCohort.content.tracks : (baseEventPage.tracks || []),
-        faqs: (Array.isArray(activeCohort.content?.faqs) && activeCohort.content.faqs.length > 0) ? activeCohort.content.faqs : (baseEventPage.faqs || []),
-        fees: (Array.isArray(activeCohort.content?.fees) && activeCohort.content.fees.length > 0) ? activeCohort.content.fees : (baseEventPage.fees || []),
-        sponsors: (Array.isArray(activeCohort.content?.sponsors) && activeCohort.content.sponsors.length > 0) ? activeCohort.content.sponsors : (baseEventPage.sponsors || []),
-        partners: (Array.isArray(activeCohort.content?.partners) && activeCohort.content.partners.length > 0) ? activeCohort.content.partners : (baseEventPage.partners || []),
-        mediaPartners: (Array.isArray(activeCohort.content?.mediaPartners) && activeCohort.content.mediaPartners.length > 0) ? activeCohort.content.mediaPartners : (baseEventPage.mediaPartners || []),
-        exhibitors: (Array.isArray(activeCohort.content?.exhibitors) && activeCohort.content.exhibitors.length > 0) ? activeCohort.content.exhibitors : (baseEventPage.exhibitors || []),
-        guidelines: activeCohort.content?.guidelines || baseEventPage.guidelines || '',
-        organizingCommittee: (Array.isArray(activeCohort.content?.organizingCommittee) && activeCohort.content.organizingCommittee.length > 0) ? activeCohort.content.organizingCommittee : (baseEventPage.organizingCommittee || []),
-        venueDetails: (activeCohort.content?.venueDetails && Object.keys(activeCohort.content.venueDetails).length > 0) ? activeCohort.content.venueDetails : (baseEventPage.venueDetails || null),
-        program: (Array.isArray(activeCohort.content?.program) && activeCohort.content.program.length > 0) ? activeCohort.content.program : (baseEventPage.program || []),
-        headerBanners: (Array.isArray(activeCohort.content?.headerBanners) && activeCohort.content.headerBanners.length > 0) ? activeCohort.content.headerBanners : (baseEventPage.headerBanners || []),
-        welcomeBannerTitle: activeCohort.content?.welcomeBannerTitle || baseEventPage.welcomeBannerTitle || '',
-        welcomeBannerDescription: activeCohort.content?.welcomeBannerDescription || baseEventPage.welcomeBannerDescription || '',
-        themeColor: activeCohort.content?.themeColor || baseEventPage.themeColor || '',
-        theme: activeCohort.content?.theme || baseEventPage.theme || '',
-        organizerContact: (activeCohort.content?.organizerContact && Object.keys(activeCohort.content.organizerContact).length > 0) ? activeCohort.content.organizerContact : (baseEventPage.organizerContact || {}),
-        socialLinks: (activeCohort.content?.socialLinks && Object.keys(activeCohort.content.socialLinks).length > 0) ? activeCohort.content.socialLinks : (baseEventPage.socialLinks || {}),
-        brochureUrl: activeCohort.content?.brochureUrl || baseEventPage.brochureUrl || '',
-        bannerUrl: activeCohort.content?.bannerUrl || baseEventPage.bannerUrl || '',
-        logoUrl: activeCohort.content?.logoUrl || baseEventPage.logoUrl || '',
-        scientificProgramUrl: activeCohort.content?.scientificProgramUrl || baseEventPage.scientificProgramUrl || '',
-        termsAndConditions: activeCohort.content?.termsAndConditions || baseEventPage.termsAndConditions || '',
-        about: activeCohort.content?.about || baseEventPage.about || '',
-        terms: activeCohort.content?.terms || baseEventPage.terms || '',
-        privacy: activeCohort.content?.privacy || baseEventPage.privacy || '',
-        registerSteps: (Array.isArray(activeCohort.content?.registerSteps) && activeCohort.content.registerSteps.length > 0) ? activeCohort.content.registerSteps : (baseEventPage.registerSteps || []),
-        brochure: activeCohort.content?.brochure || baseEventPage.brochure || null,
-        feeLevels: (Array.isArray(activeCohort.content?.feeLevels) && activeCohort.content.feeLevels.length > 0) ? activeCohort.content.feeLevels : (baseEventPage.feeLevels || []),
-        gtmCode: activeCohort.content?.gtmCode || baseEventPage.gtmCode || '',
-        gaCode: activeCohort.content?.gaCode || baseEventPage.gaCode || '',
-        mcCode: activeCohort.content?.mcCode || baseEventPage.mcCode || '',
-        metaTitle: activeCohort.content?.metaTitle || baseEventPage.metaTitle || '',
-        metaDescription: activeCohort.content?.metaDescription || baseEventPage.metaDescription || '',
+        startDate: activeCohort.startDate || '',
+        endDate: activeCohort.endDate || '',
+        eventDate: activeCohort.startDate || '',
+        assignedMentor: activeCohort.assignedMentor || null,
+        description: activeCohort.content?.description || '',
+        location: activeCohort.content?.location || '',
+        venue: activeCohort.content?.venue || '',
+        venueAddress: activeCohort.content?.venueAddress || '',
+        venueMapUrl: activeCohort.content?.venueMapUrl || '',
+        speakers: Array.isArray(activeCohort.content?.speakers) ? activeCohort.content.speakers : [],
+        tracks: Array.isArray(activeCohort.content?.tracks) ? activeCohort.content.tracks : [],
+        faqs: Array.isArray(activeCohort.content?.faqs) ? activeCohort.content.faqs : [],
+        fees: Array.isArray(activeCohort.content?.fees) ? activeCohort.content.fees : [],
+        sponsors: Array.isArray(activeCohort.content?.sponsors) ? activeCohort.content.sponsors : [],
+        partners: Array.isArray(activeCohort.content?.partners) ? activeCohort.content.partners : [],
+        mediaPartners: Array.isArray(activeCohort.content?.mediaPartners) ? activeCohort.content.mediaPartners : [],
+        exhibitors: Array.isArray(activeCohort.content?.exhibitors) ? activeCohort.content.exhibitors : [],
+        guidelines: activeCohort.content?.guidelines || '',
+        organizingCommittee: Array.isArray(activeCohort.content?.organizingCommittee) ? activeCohort.content.organizingCommittee : [],
+        venueDetails: activeCohort.content?.venueDetails || null,
+        program: Array.isArray(activeCohort.content?.program) ? activeCohort.content.program : [],
+        headerBanners: Array.isArray(activeCohort.content?.headerBanners) ? activeCohort.content.headerBanners : [],
+        welcomeBannerTitle: activeCohort.content?.welcomeBannerTitle || '',
+        welcomeBannerDescription: activeCohort.content?.welcomeBannerDescription || '',
+        themeColor: activeCohort.content?.themeColor || '',
+        theme: activeCohort.content?.theme || '',
+        organizerContact: activeCohort.content?.organizerContact || {},
+        socialLinks: activeCohort.content?.socialLinks || {},
+        brochureUrl: activeCohort.content?.brochureUrl || '',
+        bannerUrl: activeCohort.content?.bannerUrl || '',
+        logoUrl: activeCohort.content?.logoUrl || '',
+        scientificProgramUrl: activeCohort.content?.scientificProgramUrl || '',
+        termsAndConditions: activeCohort.content?.termsAndConditions || '',
+        about: activeCohort.content?.about || '',
+        terms: activeCohort.content?.terms || '',
+        privacy: activeCohort.content?.privacy || '',
+        registerSteps: Array.isArray(activeCohort.content?.registerSteps) ? activeCohort.content.registerSteps : [],
+        brochure: activeCohort.content?.brochure || null,
+        feeLevels: Array.isArray(activeCohort.content?.feeLevels) ? activeCohort.content.feeLevels : [],
+        gtmCode: activeCohort.content?.gtmCode || '',
+        gaCode: activeCohort.content?.gaCode || '',
+        mcCode: activeCohort.content?.mcCode || '',
+        metaTitle: activeCohort.content?.metaTitle || '',
+        metaDescription: activeCohort.content?.metaDescription || '',
+        globalAddons: Array.isArray(activeCohort.content?.globalAddons) ? activeCohort.content.globalAddons : [],
+        globalAddonTitle: activeCohort.content?.globalAddonTitle || '',
+        accommodationFees: Array.isArray(activeCohort.content?.accommodationFees) ? activeCohort.content.accommodationFees : [],
       } as Conference)
     : baseEventPage;
 
@@ -1292,8 +1295,8 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
     }
   };
 
-  const createCohort = async (payload: Partial<CourseCohort>) => {
-    if (!eventPage || !eventPageType || !user) return;
+  const createCohort = async (payload: Partial<CourseCohort>): Promise<CourseCohort | null> => {
+    if (!eventPage || !eventPageType || !user) return null;
     const endpoint = 'conferences';
     const res = await fetch(`${API_BASE}/${endpoint}/${eventPage._id}/cohorts`, {
       method: 'POST',
@@ -1301,8 +1304,10 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
       body: JSON.stringify(payload),
     });
     if (!res.ok) throw new Error((await res.json()).error || 'Failed to create cohort');
+    const created: CourseCohort = await res.json();
     await loadCohorts();
     await refreshEventCohortState();
+    return created;
   };
 
   const updateCohort = async (cohortId: string, payload: Partial<CourseCohort>) => {

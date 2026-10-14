@@ -238,6 +238,12 @@ export interface AccommodationFeeItem {
   eur: number;
 }
 
+export interface GlobalAddonGroup {
+  id?: string;
+  title: string;
+  levels: AccommodationFeeItem[];
+}
+
 export type FeeGroup = {
   type: string;
   rows: FeeEntry[];
@@ -308,6 +314,8 @@ export interface Conference {
   currentCohort?: CourseCohort | null;
   cohorts?: CourseCohort[];
   fees?: any;
+  globalAddonTitle?: string;
+  globalAddons?: GlobalAddonGroup[];
   accommodationFees?: AccommodationFeeItem[];
   exhibitors?: any[];
   themeColor?: string;

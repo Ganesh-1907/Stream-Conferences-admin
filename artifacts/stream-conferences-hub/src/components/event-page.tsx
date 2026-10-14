@@ -2,7 +2,7 @@ import { AbstractTemplateTab } from '@/components/tabs/abstract-template-tab';
 import { LiveChatTab } from '@/components/tabs/live-chat-tab';
 import { useAppStore } from '@/store/app-store';
 import { registerLinkFor, subdomainUrlFor, mediaUrl, cohortSiteUrlFor, stringToDate, dateToString, compressImage, formatTime12h, formatConferenceSchedule } from '@/lib/utils';
-import { EventPageTab, Speaker, ProgramDay, FAQ, EventPartner, VenueDetails, CityAttractionItem, CourseCohort, Conference, EventType, FeeEntry, FeeGroup, DeadlineTier, FeeCategory, FeeSubItem, AccommodationFeeItem, Contact } from '@/lib/types';
+import { EventPageTab, Speaker, ProgramDay, FAQ, EventPartner, VenueDetails, CityAttractionItem, CourseCohort, Conference, EventType, FeeEntry, FeeGroup, DeadlineTier, FeeCategory, FeeSubItem, AccommodationFeeItem, GlobalAddonGroup, Contact } from '@/lib/types';
 import { API_BASE } from '@/lib/constants';
 import { PaginationBar } from '@/components/ui/pagination-bar';
 import { usePagination } from '@/hooks/use-pagination';
@@ -273,6 +273,11 @@ export function EventPage() {
               <h1 className="text-xl md:text-2xl font-bold tracking-tight text-foreground">
                 {eventPage.title}
               </h1>
+              {store.activeCohort && (
+                <span className="px-2.5 py-0.5 rounded-md text-[11px] font-bold uppercase tracking-wider bg-secondary/15 text-secondary border border-secondary/25">
+                  Cohort: {store.activeCohort.cohortId || `Batch ${store.activeCohort.batchNo}`}
+                </span>
+              )}
               {store.eventPageMode === 'edit' && (
                 <span className="px-2 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wider bg-primary/10 text-primary border border-primary/20">
                   Editing
@@ -345,14 +350,14 @@ export function EventPage() {
             {/* View Public Site */}
             {subdomainUrl && (
               <a
-                href={subdomainUrl}
+                href={store.activeCohort ? (cohortSiteUrlFor(eventPage.subdomain, store.activeCohort) || subdomainUrl) : subdomainUrl}
                 target="_blank"
                 rel="noreferrer"
                 className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-primary/10 hover:bg-primary/20 text-primary border border-primary/20 transition cursor-pointer"
                 title="Open public website in new tab"
               >
                 <ExternalLink size={12} />
-                <span>View Public Site</span>
+                <span>View Public Site {store.activeCohort ? `(/b${store.activeCohort.batchNo})` : ''}</span>
               </a>
             )}
           </div>
@@ -3493,7 +3498,7 @@ function TracksTab() {
 
 // ============ FEES TAB ============
 function FeesTab() {
-  const { eventPage, updateEventField, eventPageMode, setEventPageMode } = useAppStore();
+  const { eventPage, updateEventField, updateEventFields, eventPageMode, setEventPageMode } = useAppStore();
   const isEditMode = eventPageMode === 'edit';
   const rawFees = (eventPage as any)?.fees;
 
@@ -3542,35 +3547,65 @@ function FeesTab() {
   const [saving, setSaving] = useState(false);
   const [savedSuccess, setSavedSuccess] = useState(false);
 
-  // Accommodation Fee State (Global box independent of deadlines)
+  // Global Add-Ons State (Any number of global add-on groups)
+  const rawGlobalAddons = (eventPage as any)?.globalAddons;
   const rawAccFees = (eventPage as any)?.accommodationFees;
-  const initialAccFees = useMemo<AccommodationFeeItem[]>(() => {
-    if (!rawAccFees || !Array.isArray(rawAccFees)) return [];
-    return rawAccFees.map((item: any, idx: number) => ({
-      id: item.id || `acc_${idx}_${Date.now()}`,
-      title: item.title || item.name || '',
-      usd: Number(item.usd ?? item.USD ?? 0),
-      gbp: Number(item.gbp ?? item.GBP ?? 0),
-      eur: Number(item.eur ?? item.EUR ?? 0),
-    }));
-  }, [rawAccFees]);
+  const rawGlobalAddonTitle = (eventPage as any)?.globalAddonTitle ?? '';
 
-  const [accFees, setAccFees] = useState<AccommodationFeeItem[]>(initialAccFees);
+  const initialGlobalAddons = useMemo<GlobalAddonGroup[]>(() => {
+    if (Array.isArray(rawGlobalAddons) && rawGlobalAddons.length > 0) {
+      return rawGlobalAddons.map((grp: any, gIdx: number) => ({
+        id: grp.id || `addon_${gIdx}_${Date.now()}`,
+        title: grp.title || '',
+        levels: Array.isArray(grp.levels) ? grp.levels.map((lvl: any, lIdx: number) => ({
+          id: lvl.id || `lvl_${lIdx}_${Date.now()}`,
+          title: lvl.title || lvl.name || '',
+          usd: Number(lvl.usd ?? lvl.USD ?? 0),
+          gbp: Number(lvl.gbp ?? lvl.GBP ?? 0),
+          eur: Number(lvl.eur ?? lvl.EUR ?? 0),
+        })) : []
+      }));
+    }
+    // Backward compatibility with legacy accommodationFees
+    if (Array.isArray(rawAccFees) && rawAccFees.length > 0) {
+      return [
+        {
+          id: `addon_default_acc`,
+          title: rawGlobalAddonTitle || 'Accommodation',
+          levels: rawAccFees.map((item: any, idx: number) => ({
+            id: item.id || `acc_${idx}_${Date.now()}`,
+            title: item.title || item.name || '',
+            usd: Number(item.usd ?? item.USD ?? 0),
+            gbp: Number(item.gbp ?? item.GBP ?? 0),
+            eur: Number(item.eur ?? item.EUR ?? 0),
+          }))
+        }
+      ];
+    }
+    return [];
+  }, [rawGlobalAddons, rawAccFees, rawGlobalAddonTitle]);
+
+  const [globalAddons, setGlobalAddons] = useState<GlobalAddonGroup[]>(initialGlobalAddons);
 
   useEffect(() => {
     setDeadlines(initialDeadlines);
   }, [initialDeadlines]);
 
   useEffect(() => {
-    setAccFees(initialAccFees);
-  }, [initialAccFees]);
+    setGlobalAddons(initialGlobalAddons);
+  }, [initialGlobalAddons]);
 
   const handleSaveFees = async () => {
     setSaving(true);
     setSavedSuccess(false);
     try {
-      await updateEventField('fees', deadlines);
-      await updateEventField('accommodationFees', accFees);
+      const firstGroup = globalAddons[0];
+      await updateEventFields({
+        fees: deadlines,
+        globalAddons: globalAddons,
+        globalAddonTitle: firstGroup?.title?.trim() || '',
+        accommodationFees: firstGroup?.levels || [],
+      });
       setSavedSuccess(true);
       setTimeout(() => setSavedSuccess(false), 3000);
     } catch (err) {
@@ -3580,35 +3615,86 @@ function FeesTab() {
     }
   };
 
-  const addAccommodationFeeRow = () => {
-    setAccFees(prev => [
+  const addGlobalAddonGroup = () => {
+    setGlobalAddons(prev => [
       ...prev,
       {
-        id: `acc_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`,
+        id: `addon_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`,
         title: '',
-        usd: 0,
-        gbp: 0,
-        eur: 0
+        levels: [
+          {
+            id: `lvl_${Date.now()}_1`,
+            title: '',
+            usd: 0,
+            gbp: 0,
+            eur: 0
+          }
+        ]
       }
     ]);
   };
 
-  const deleteAccommodationFeeRow = (index: number) => {
-    setAccFees(prev => prev.filter((_, i) => i !== index));
+  const deleteGlobalAddonGroup = (groupIndex: number) => {
+    setGlobalAddons(prev => prev.filter((_, idx) => idx !== groupIndex));
   };
 
-  const updateAccFeeTitle = (index: number, val: string) => {
-    setAccFees(prev => {
+  const updateGlobalAddonGroupTitle = (groupIndex: number, title: string) => {
+    setGlobalAddons(prev => {
       const next = [...prev];
-      next[index] = { ...next[index], title: val };
+      next[groupIndex] = { ...next[groupIndex], title };
       return next;
     });
   };
 
-  const updateAccFeePrice = (index: number, curr: 'usd' | 'gbp' | 'eur', val: number) => {
-    setAccFees(prev => {
+  const addLevelToGroup = (groupIndex: number) => {
+    setGlobalAddons(prev => {
       const next = [...prev];
-      next[index] = { ...next[index], [curr]: val };
+      const targetGroup = next[groupIndex];
+      const newLevel: AccommodationFeeItem = {
+        id: `lvl_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`,
+        title: '',
+        usd: 0,
+        gbp: 0,
+        eur: 0
+      };
+      next[groupIndex] = {
+        ...targetGroup,
+        levels: [...targetGroup.levels, newLevel]
+      };
+      return next;
+    });
+  };
+
+  const deleteLevelFromGroup = (groupIndex: number, levelIndex: number) => {
+    setGlobalAddons(prev => {
+      const next = [...prev];
+      const targetGroup = next[groupIndex];
+      next[groupIndex] = {
+        ...targetGroup,
+        levels: targetGroup.levels.filter((_, idx) => idx !== levelIndex)
+      };
+      return next;
+    });
+  };
+
+  const updateLevelTitleInGroup = (groupIndex: number, levelIndex: number, title: string) => {
+    setGlobalAddons(prev => {
+      const next = [...prev];
+      const targetGroup = next[groupIndex];
+      const nextLevels = [...targetGroup.levels];
+      nextLevels[levelIndex] = { ...nextLevels[levelIndex], title };
+      next[groupIndex] = { ...targetGroup, levels: nextLevels };
+      return next;
+    });
+  };
+
+  const updateLevelPriceInGroup = (groupIndex: number, levelIndex: number, curr: 'usd' | 'gbp' | 'eur', val: number) => {
+    setGlobalAddons(prev => {
+      const next = [...prev];
+      const targetGroup = next[groupIndex];
+      const nextLevels = [...targetGroup.levels];
+      nextLevels[levelIndex] = { ...nextLevels[levelIndex], [curr]: val };
+      next[groupIndex] = { ...targetGroup, levels: nextLevels };
       return next;
     });
   };
@@ -4121,114 +4207,202 @@ function FeesTab() {
         </div>
       )}
 
-      {/* ============ ACCOMMODATION FEE SECTION ============ */}
-      <div className="bg-card border border-foreground/10 rounded-2xl shadow-xs overflow-hidden mt-8">
-        <div className="bg-slate-900 text-slate-100 p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      {/* ============ GLOBAL ADD-ONS SECTION ============ */}
+      <div className="mt-10 space-y-6">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-foreground/10 pb-4">
           <div>
-            <div className="flex items-center gap-2.5">
-              <span className="text-xs font-bold text-amber-400 uppercase tracking-wider bg-amber-500/10 border border-amber-500/20 px-3 py-1 rounded-lg">
-                Global Add-On
+            <div className="flex items-center gap-2">
+              <span className="text-xs font-bold text-amber-500 uppercase tracking-wider bg-amber-500/10 border border-amber-500/20 px-2.5 py-0.5 rounded-lg">
+                Independent Options
               </span>
-              <h4 className="text-base font-bold text-white tracking-tight">Accommodation Fee</h4>
+              <h3 className="text-lg font-bold text-foreground tracking-tight">Global Add-Ons</h3>
             </div>
-            <p className="text-xs text-slate-400 mt-1">
-              Independent global accommodation options (e.g. Single Occupancy, 2 Sharing, 3 Sharing). Deadline: Valid until registration closes (day before conference start date).
+            <p className="text-xs text-muted-foreground mt-1 max-w-2xl">
+              Configure independent global add-on packages (e.g. Accommodation, Food / Catering, Workshop Passes, Gala Dinners). Participants can optionally select from each add-on category during registration.
             </p>
           </div>
 
           {isEditMode && (
             <button
               type="button"
-              onClick={addAccommodationFeeRow}
-              className="px-3.5 py-1.5 bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border border-amber-500/30 rounded-xl text-xs font-bold flex items-center gap-1.5 transition cursor-pointer self-start sm:self-center"
+              onClick={addGlobalAddonGroup}
+              className="px-4 py-2 bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold rounded-xl text-xs flex items-center gap-1.5 transition shadow-xs cursor-pointer self-start sm:self-center shrink-0"
             >
-              <Plus size={14} /> Add Accommodation Level
+              <Plus size={15} /> Add Global Add-On
             </button>
           )}
         </div>
 
-        <div className="p-5 bg-card">
-          {accFees.length === 0 ? (
-            <div className="border border-dashed border-foreground/15 rounded-xl p-8 text-center text-xs text-muted-foreground bg-muted/10 space-y-2">
-              <p className="font-semibold text-foreground/80">No accommodation fee levels added yet.</p>
-              <p>Add accommodation tiers such as "Single Occupancy", "2 Sharing", "3 Sharing" with USD, GBP, and EUR pricing.</p>
-              {isEditMode && (
-                <button
-                  type="button"
-                  onClick={addAccommodationFeeRow}
-                  className="mt-2 px-3.5 py-1.5 bg-primary text-primary-foreground rounded-xl text-xs font-semibold inline-flex items-center gap-1.5 shadow-xs hover:bg-primary/90 transition cursor-pointer"
-                >
-                  <Plus size={14} /> Add First Accommodation Level
-                </button>
-              )}
-            </div>
-          ) : (
-            <div className="overflow-x-auto border border-foreground/10 rounded-xl bg-background">
-              <table className="w-full text-left text-sm border-collapse">
-                <thead>
-                  <tr className="bg-muted/40 text-muted-foreground font-semibold border-b border-foreground/10 text-xs">
-                    <th className="p-3.5 pl-4 font-bold uppercase tracking-wider">Accommodation Level / Title</th>
-                    <th className="p-3.5 text-center font-bold uppercase tracking-wider w-[18%]">USD ($)</th>
-                    <th className="p-3.5 text-center font-bold uppercase tracking-wider w-[18%]">GBP (£)</th>
-                    <th className="p-3.5 text-center font-bold uppercase tracking-wider w-[18%]">EUR (€)</th>
-                    {isEditMode && <th className="p-3.5 text-center font-bold uppercase tracking-wider w-[12%]">Actions</th>}
-                  </tr>
-                </thead>
-                <tbody>
-                  {accFees.map((row, idx) => (
-                    <tr key={row.id || idx} className="border-b border-foreground/5 last:border-0 hover:bg-foreground/[0.015] transition">
-                      <td className="p-2.5 pl-4">
-                        {isEditMode ? (
+        {globalAddons.length === 0 ? (
+          <div className="border border-dashed border-foreground/15 rounded-2xl p-10 text-center text-xs text-muted-foreground bg-muted/10 space-y-3">
+            <p className="text-sm font-semibold text-foreground/80">No global add-ons configured yet.</p>
+            <p className="max-w-md mx-auto">
+              Add optional packages like "Accommodation", "Food & Meals", or "Workshops" that participants can optionally select alongside their conference registration.
+            </p>
+            {isEditMode && (
+              <button
+                type="button"
+                onClick={addGlobalAddonGroup}
+                className="mt-2 px-4 py-2 bg-primary text-primary-foreground rounded-xl text-xs font-semibold inline-flex items-center gap-1.5 shadow-xs hover:bg-primary/90 transition cursor-pointer"
+              >
+                <Plus size={14} /> Add First Global Add-On
+              </button>
+            )}
+          </div>
+        ) : (
+          <div className="space-y-6">
+            {globalAddons.map((addonGroup, gIdx) => (
+              <div key={addonGroup.id || gIdx} className="bg-card border border-foreground/10 rounded-2xl shadow-xs overflow-hidden">
+                <div className="bg-slate-900 text-slate-100 p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                  <div className="flex-1">
+                    <div className="flex flex-wrap items-center gap-2.5">
+                      <span className="text-[11px] font-bold text-amber-400 uppercase tracking-wider bg-amber-500/10 border border-amber-500/20 px-2.5 py-1 rounded-lg">
+                        Global Add-On #{gIdx + 1}
+                      </span>
+                      {isEditMode ? (
+                        <div className="flex items-center gap-2 flex-1 max-w-md">
                           <input
                             type="text"
-                            value={row.title}
-                            onChange={e => updateAccFeeTitle(idx, e.target.value)}
-                            placeholder="e.g. 2 Sharing (Double Room) or Single Occupancy"
-                            className="w-full px-3 py-1.5 bg-background border border-foreground/15 rounded-lg text-xs font-semibold text-foreground focus:outline-none focus:ring-2 focus:ring-primary/20"
+                            value={addonGroup.title}
+                            onChange={e => updateGlobalAddonGroupTitle(gIdx, e.target.value)}
+                            placeholder="Add-On Name (e.g. Accommodation, Food, Workshops, Gala Dinner)"
+                            className="w-full px-3 py-1.5 bg-slate-800 border border-slate-700 focus:border-amber-400 rounded-lg text-sm font-bold text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-amber-400/30"
                           />
-                        ) : (
-                          <div className="text-xs font-bold text-foreground">{row.title || 'Untitled Level'}</div>
-                        )}
-                      </td>
-
-                      {(['usd', 'gbp', 'eur'] as const).map(curr => (
-                        <td key={curr} className="p-2.5 text-center">
-                          {isEditMode ? (
-                            <input
-                              type="number"
-                              min={0}
-                              value={row[curr] === 0 && !row.title ? '' : (row[curr] || '')}
-                              onChange={e => updateAccFeePrice(idx, curr, parseFloat(e.target.value) || 0)}
-                              placeholder="0"
-                              className="w-full px-3 py-1.5 bg-background border border-foreground/15 rounded-lg text-xs text-center font-semibold text-foreground focus:outline-none focus:ring-2 focus:ring-primary/20"
-                            />
-                          ) : (
-                            <span className="text-xs font-mono font-semibold text-foreground">
-                              {curr === 'usd' ? '$' : curr === 'gbp' ? '£' : '€'}{row[curr] ?? 0}
-                            </span>
-                          )}
-                        </td>
-                      ))}
-
-                      {isEditMode && (
-                        <td className="p-2.5 text-center">
-                          <button
-                            type="button"
-                            onClick={() => deleteAccommodationFeeRow(idx)}
-                            title="Delete Accommodation Level"
-                            className="w-7 h-7 rounded-lg text-red-500 hover:bg-red-500/10 inline-flex items-center justify-center transition cursor-pointer"
-                          >
-                            <Trash2 size={14} />
-                          </button>
-                        </td>
+                        </div>
+                      ) : (
+                        <h4 className="text-base font-bold text-white tracking-tight">
+                          {addonGroup.title || `Global Add-On #${gIdx + 1}`}
+                        </h4>
                       )}
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </div>
+                    </div>
+                    <p className="text-xs text-slate-400 mt-1.5">
+                      Options under {addonGroup.title ? `"${addonGroup.title}"` : 'this add-on'}. Valid until registration closes (day before conference start date).
+                    </p>
+                  </div>
+
+                  {isEditMode && (
+                    <div className="flex items-center gap-2 self-start sm:self-center shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => addLevelToGroup(gIdx)}
+                        className="px-3 py-1.5 bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border border-amber-500/30 rounded-xl text-xs font-bold flex items-center gap-1.5 transition cursor-pointer"
+                      >
+                        <Plus size={14} /> Add {addonGroup.title ? `${addonGroup.title} Level` : 'Level'}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => deleteGlobalAddonGroup(gIdx)}
+                        title="Delete this entire Add-On"
+                        className="px-2.5 py-1.5 bg-red-500/10 hover:bg-red-500/20 text-red-400 border border-red-500/20 rounded-xl text-xs font-semibold flex items-center gap-1 transition cursor-pointer"
+                      >
+                        <Trash2 size={13} /> Remove Add-On
+                      </button>
+                    </div>
+                  )}
+                </div>
+
+                <div className="p-5 bg-card">
+                  {addonGroup.levels.length === 0 ? (
+                    <div className="border border-dashed border-foreground/15 rounded-xl p-6 text-center text-xs text-muted-foreground bg-muted/10 space-y-2">
+                      <p className="font-semibold text-foreground/80">
+                        No levels added to {addonGroup.title ? `"${addonGroup.title}"` : 'this add-on'} yet.
+                      </p>
+                      <p>Add tiers and pricing options with USD, GBP, and EUR rates.</p>
+                      {isEditMode && (
+                        <button
+                          type="button"
+                          onClick={() => addLevelToGroup(gIdx)}
+                          className="mt-2 px-3.5 py-1.5 bg-primary text-primary-foreground rounded-xl text-xs font-semibold inline-flex items-center gap-1.5 shadow-xs hover:bg-primary/90 transition cursor-pointer"
+                        >
+                          <Plus size={14} /> Add First Level
+                        </button>
+                      )}
+                    </div>
+                  ) : (
+                    <div className="overflow-x-auto border border-foreground/10 rounded-xl bg-background">
+                      <table className="w-full text-left text-sm border-collapse">
+                        <thead>
+                          <tr className="bg-muted/40 text-muted-foreground font-semibold border-b border-foreground/10 text-xs">
+                            <th className="p-3.5 pl-4 font-bold uppercase tracking-wider">
+                              {addonGroup.title ? `${addonGroup.title} Level / Title` : 'Level / Option Name'}
+                            </th>
+                            <th className="p-3.5 text-center font-bold uppercase tracking-wider w-[18%]">USD ($)</th>
+                            <th className="p-3.5 text-center font-bold uppercase tracking-wider w-[18%]">GBP (£)</th>
+                            <th className="p-3.5 text-center font-bold uppercase tracking-wider w-[18%]">EUR (€)</th>
+                            {isEditMode && <th className="p-3.5 text-center font-bold uppercase tracking-wider w-[12%]">Actions</th>}
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {addonGroup.levels.map((row, lIdx) => (
+                            <tr key={row.id || lIdx} className="border-b border-foreground/5 last:border-0 hover:bg-foreground/[0.015] transition">
+                              <td className="p-2.5 pl-4">
+                                {isEditMode ? (
+                                  <input
+                                    type="text"
+                                    value={row.title}
+                                    onChange={e => updateLevelTitleInGroup(gIdx, lIdx, e.target.value)}
+                                    placeholder={addonGroup.title ? `e.g. ${addonGroup.title} Option...` : 'e.g. Option Name...'}
+                                    className="w-full px-3 py-1.5 bg-background border border-foreground/15 rounded-lg text-xs font-semibold text-foreground focus:outline-none focus:ring-2 focus:ring-primary/20"
+                                  />
+                                ) : (
+                                  <div className="text-xs font-bold text-foreground">{row.title || 'Untitled Level'}</div>
+                                )}
+                              </td>
+
+                              {(['usd', 'gbp', 'eur'] as const).map(curr => (
+                                <td key={curr} className="p-2.5 text-center">
+                                  {isEditMode ? (
+                                    <input
+                                      type="number"
+                                      min={0}
+                                      value={row[curr] === 0 && !row.title ? '' : (row[curr] || '')}
+                                      onChange={e => updateLevelPriceInGroup(gIdx, lIdx, curr, parseFloat(e.target.value) || 0)}
+                                      placeholder="0"
+                                      className="w-full px-3 py-1.5 bg-background border border-foreground/15 rounded-lg text-xs text-center font-semibold text-foreground focus:outline-none focus:ring-2 focus:ring-primary/20"
+                                    />
+                                  ) : (
+                                    <span className="text-xs font-mono font-semibold text-foreground">
+                                      {curr === 'usd' ? '$' : curr === 'gbp' ? '£' : '€'}{row[curr] ?? 0}
+                                    </span>
+                                  )}
+                                </td>
+                              ))}
+
+                              {isEditMode && (
+                                <td className="p-2.5 text-center">
+                                  <button
+                                    type="button"
+                                    onClick={() => deleteLevelFromGroup(gIdx, lIdx)}
+                                    title="Delete Level"
+                                    className="w-7 h-7 rounded-lg text-red-500 hover:bg-red-500/10 inline-flex items-center justify-center transition cursor-pointer"
+                                  >
+                                    <Trash2 size={14} />
+                                  </button>
+                                </td>
+                              )}
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
+                </div>
+              </div>
+            ))}
+
+            {isEditMode && (
+              <div className="text-center pt-2">
+                <button
+                  type="button"
+                  onClick={addGlobalAddonGroup}
+                  className="px-4 py-2 border border-dashed border-amber-500/40 hover:border-amber-500 text-amber-600 dark:text-amber-400 rounded-xl text-xs font-bold inline-flex items-center gap-1.5 transition hover:bg-amber-500/5 cursor-pointer"
+                >
+                  <Plus size={15} /> Add Another Global Add-On
+                </button>
+              </div>
+            )}
+          </div>
+        )}
       </div>
     </div>
   );
@@ -6139,7 +6313,7 @@ function CohortsTab() {
           <p className="text-sm text-muted-foreground mt-1">Manage yearly &amp; batch-based launches for this {eventPageType}.</p>
         </div>
         {(isEditMode || !user || user.role === 'admin') && (
-          <button type="button" onClick={() => navigateToAddEvent(eventPageType, eventPage)} className="px-3.5 py-2 bg-primary text-primary-foreground rounded-xl text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer shadow-sm hover:opacity-90 transition">
+          <button type="button" onClick={() => setShowAdd(true)} className="px-3.5 py-2 bg-primary text-primary-foreground rounded-xl text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer shadow-sm hover:opacity-90 transition">
             <Plus size={15} /> Add Cohort
           </button>
         )}
@@ -6255,7 +6429,13 @@ function CohortsTab() {
           existingYears={eventCohorts.map((c) => c.year)}
           mentors={mentors}
           onClose={() => setShowAdd(false)}
-          onSave={async (payload) => { await createCohort(payload); setShowAdd(false); }}
+          onSave={async (payload) => {
+            const created = await createCohort(payload);
+            setShowAdd(false);
+            if (created) {
+              openCohortTabEdit(created, 'details');
+            }
+          }}
         />
       )}
 
