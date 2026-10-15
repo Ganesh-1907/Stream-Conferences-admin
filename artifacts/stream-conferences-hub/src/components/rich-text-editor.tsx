@@ -270,6 +270,84 @@ const TextAlign = Extension.create({
   },
 });
 
+// Custom LineHeight extension
+const LineHeight = Extension.create({
+  name: 'lineHeight',
+  addOptions() {
+    return {
+      types: ['paragraph', 'heading', 'blockquote', 'listItem'],
+      defaultLineHeight: null,
+    };
+  },
+  addGlobalAttributes() {
+    return [
+      {
+        types: this.options.types,
+        attributes: {
+          lineHeight: {
+            default: null,
+            parseHTML: (element: HTMLElement) => element.style.lineHeight || null,
+            renderHTML: (attributes: any) => {
+              if (!attributes.lineHeight || attributes.lineHeight === '1.6' || attributes.lineHeight === 'normal') return {};
+              return { style: `line-height: ${attributes.lineHeight}` };
+            },
+          },
+        },
+      },
+    ];
+  },
+  addCommands(): any {
+    return {
+      setLineHeight:
+        (lineHeight: string) =>
+        ({ commands }: any) => {
+          let updated = false;
+          for (const type of this.options.types) {
+            if (commands.updateAttributes(type, { lineHeight })) {
+              updated = true;
+            }
+          }
+          return updated;
+        },
+      unsetLineHeight:
+        () =>
+        ({ commands }: any) => {
+          let updated = false;
+          for (const type of this.options.types) {
+            if (commands.updateAttributes(type, { lineHeight: null })) {
+              updated = true;
+            }
+          }
+          return updated;
+        },
+    };
+  },
+});
+
+function LineSpacingIcon({ size = 15, className }: { size?: number; className?: string }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
+      <path d="M6 3v18" />
+      <path d="M4 5l2-2 2 2" />
+      <path d="M4 19l2 2 2-2" />
+      <path d="M12 6h9" />
+      <path d="M12 12h9" />
+      <path d="M12 18h9" />
+    </svg>
+  );
+}
+
+const LINE_HEIGHTS = [
+  { label: 'Single (1.0)', value: '1' },
+  { label: '1.15', value: '1.15' },
+  { label: '1.25', value: '1.25' },
+  { label: '1.4', value: '1.4' },
+  { label: '1.5', value: '1.5' },
+  { label: '1.6 (Normal)', value: '1.6' },
+  { label: '1.8', value: '1.8' },
+  { label: 'Double (2.0)', value: '2' },
+];
+
 interface RichTextEditorProps {
   value?: string;
   content?: string;
@@ -509,9 +587,11 @@ export function RichTextEditor({ value, content, onChange, placeholder, minHeigh
   const [showHighlightMenu, setShowHighlightMenu] = useState(false);
   const [showFontMenu, setShowFontMenu] = useState(false);
   const [showSizeMenu, setShowSizeMenu] = useState(false);
+  const [showLineHeightMenu, setShowLineHeightMenu] = useState(false);
 
   const fontMenuRef = useRef<HTMLDivElement>(null);
   const sizeMenuRef = useRef<HTMLDivElement>(null);
+  const lineHeightMenuRef = useRef<HTMLDivElement>(null);
   const isLocalChange = useRef(false);
 
   // Dynamically load Google Fonts into document head to guarantee font availability across all OS/browsers
@@ -534,6 +614,9 @@ export function RichTextEditor({ value, content, onChange, placeholder, minHeigh
       if (sizeMenuRef.current && !sizeMenuRef.current.contains(event.target as Node)) {
         setShowSizeMenu(false);
       }
+      if (lineHeightMenuRef.current && !lineHeightMenuRef.current.contains(event.target as Node)) {
+        setShowLineHeightMenu(false);
+      }
     }
     document.addEventListener('mousedown', handleClickOutside);
     return () => document.removeEventListener('mousedown', handleClickOutside);
@@ -553,6 +636,7 @@ export function RichTextEditor({ value, content, onChange, placeholder, minHeigh
       SubscriptMark,
       SuperscriptMark,
       TextAlign,
+      LineHeight,
       Link.configure({ openOnClick: false, autolink: true }),
       Image.configure({ inline: false, allowBase64: true }),
       Placeholder.configure({ placeholder: placeholder || 'Write something...' }),
@@ -670,6 +754,15 @@ export function RichTextEditor({ value, content, onChange, placeholder, minHeigh
     }
   };
 
+  const handleLineHeightChange = (val: string) => {
+    if (!editor) return;
+    if (!val || val === '1.6') {
+      (editor.chain().focus() as any).unsetLineHeight().run();
+      return;
+    }
+    (editor.chain().focus() as any).setLineHeight(val).run();
+  };
+
   const setLink = () => {
     const prev = editor.getAttributes('link').href as string | undefined;
     const url = window.prompt('Enter link URL', prev || 'https://');
@@ -688,6 +781,12 @@ export function RichTextEditor({ value, content, onChange, placeholder, minHeigh
 
   const activeFontFamily = editor.getAttributes('fontFamily').fontFamily || '';
   const activeFontSize = editor.getAttributes('fontSize').fontSize || '';
+  const activeLineHeight =
+    editor.getAttributes('paragraph').lineHeight ||
+    editor.getAttributes('heading').lineHeight ||
+    editor.getAttributes('blockquote').lineHeight ||
+    editor.getAttributes('listItem').lineHeight ||
+    '';
 
   const isFontActive = (f: (typeof FONT_FAMILIES)[0]) => {
     if (!activeFontFamily) return f.label === 'Times New Roman';
@@ -908,6 +1007,54 @@ export function RichTextEditor({ value, content, onChange, placeholder, minHeigh
           <AlignJustify size={15} />
         </ToolbarButton>
 
+        {/* Line Spacing */}
+        <div className="relative inline-block" ref={lineHeightMenuRef}>
+          <button
+            type="button"
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={() => setShowLineHeightMenu(!showLineHeightMenu)}
+            className={`h-7 px-2 text-xs border rounded-md cursor-pointer focus:outline-none flex items-center gap-1.5 transition ${
+              activeLineHeight && activeLineHeight !== '1.6'
+                ? 'bg-secondary/15 text-secondary border-secondary/30 font-semibold'
+                : 'bg-muted/40 border-foreground/10 text-foreground hover:bg-muted/70'
+            }`}
+            title="Line spacing"
+          >
+            <LineSpacingIcon size={14} />
+            <span className="text-[11px] font-mono">{activeLineHeight || '1.6'}</span>
+            <ChevronDown size={11} className="text-muted-foreground" />
+          </button>
+          {showLineHeightMenu && (
+            <div className="absolute top-full left-0 mt-1 z-50 w-36 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg shadow-xl p-1 space-y-0.5 max-h-64 overflow-y-auto">
+              <div className="px-2 py-1 text-[10px] font-bold uppercase tracking-wider text-muted-foreground border-b border-foreground/5 mb-1">
+                Line Spacing
+              </div>
+              {LINE_HEIGHTS.map((lh) => {
+                const isActive = (activeLineHeight || '1.6') === lh.value;
+                return (
+                  <button
+                    key={lh.value}
+                    type="button"
+                    onMouseDown={(e) => e.preventDefault()}
+                    onClick={() => {
+                      handleLineHeightChange(lh.value === '1.6' ? '' : lh.value);
+                      setShowLineHeightMenu(false);
+                    }}
+                    className={`w-full text-left px-2.5 py-1 text-xs rounded-md cursor-pointer transition flex items-center justify-between min-h-[26px] ${
+                      isActive
+                        ? 'bg-indigo-50 text-indigo-600 dark:bg-indigo-950/50 dark:text-indigo-400 font-medium'
+                        : 'hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200'
+                    }`}
+                  >
+                    <span>{lh.label}</span>
+                    {isActive && <Check size={12} className="shrink-0 ml-1.5 text-indigo-600 dark:text-indigo-400" />}
+                  </button>
+                );
+              })}
+            </div>
+          )}
+        </div>
+
         <div className="w-px h-6 bg-foreground/10 mx-1" />
 
         {/* Headings */}
@@ -996,6 +1143,7 @@ export function RichTextEditor({ value, content, onChange, placeholder, minHeigh
         .tiptap [style*="text-align: center"] { text-align: center !important; }
         .tiptap [style*="text-align: right"] { text-align: right !important; }
         .tiptap [style*="text-align: justify"] { text-align: justify !important; }
+        .tiptap [style*="line-height"] { line-height: inherit; }
         .tiptap p.is-editor-empty:first-child::before {
           content: attr(data-placeholder);
           color: var(--muted-foreground, #888);
