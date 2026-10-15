@@ -713,7 +713,7 @@ function OverviewTab() {
 }
 
 function DetailsTab() {
-  const { eventPage, eventPageType, eventPageMode, updateEventFields, user, openImagePreview, eventSaveError } = useAppStore();
+  const { eventPage, eventPageType, eventPageMode, updateEventFields, user, openImagePreview, eventSaveError, conferences, activeCohort } = useAppStore();
   const [formData, setFormData] = useState({
     title: eventPage?.title || '',
     shortTitle: eventPage?.shortTitle || '',
@@ -731,6 +731,14 @@ function DetailsTab() {
   const subjectImageUrl = (eventPage as any)?.subjectImageUrl || '';
   const isMentor = user?.role === 'mentor';
 
+  const isDuplicateSubdomain = Boolean(
+    !activeCohort &&
+    formData.subdomain.trim() &&
+    conferences.some(
+      (c) => c._id !== eventPage?._id && c.subdomain?.toLowerCase() === formData.subdomain.trim().toLowerCase()
+    )
+  );
+
   useEffect(() => {
     if (eventPage) {
       setFormData({
@@ -741,15 +749,19 @@ function DetailsTab() {
         subdomain: eventPage.subdomain || '',
       });
     }
-  }, [eventPage?._id]);
+  }, [eventPage]);
 
   if (!eventPage || !eventPageType) return null;
 
   const handleSave = async () => {
-    if (!isMentor) {
+    if (!isMentor && !activeCohort) {
       if (!formData.title.trim()) { alert('Title is required'); return; }
       if (!formData.shortTitle.trim()) { alert('Short Title is required'); return; }
       if (!formData.subdomain.trim()) { alert('Subdomain is required'); return; }
+      if (isDuplicateSubdomain) {
+        alert(`A conference with subdomain "${formData.subdomain.trim().toLowerCase()}" already exists. Please choose a different subdomain or create a cohort under the existing conference.`);
+        return;
+      }
     }
     setSaving(true);
     setSavedSuccess(false);
@@ -981,7 +993,11 @@ function DetailsTab() {
         <div>
           <label className="text-xs font-bold uppercase tracking-wider text-muted-foreground block mb-1">Subdomain *</label>
           <input
-            className="w-full px-3 py-2 bg-background border border-foreground/10 rounded-lg text-sm disabled:opacity-60 disabled:cursor-not-allowed"
+            className={`w-full px-3 py-2 bg-background border rounded-lg text-sm disabled:opacity-60 disabled:cursor-not-allowed ${
+              isDuplicateSubdomain
+                ? 'border-red-500 focus:border-red-500 focus:ring-2 focus:ring-red-500/20'
+                : 'border-foreground/10'
+            }`}
             placeholder="e.g. ai-conference"
             value={formData.subdomain}
             disabled={isMentor}
@@ -991,6 +1007,14 @@ function DetailsTab() {
           <p className="text-xs text-muted-foreground mt-1">
             Microsite URL: {formData.subdomain || 'your-subdomain'}.event.webcouts.com
           </p>
+          {isDuplicateSubdomain && (
+            <div className="mt-2 p-2.5 bg-red-500/10 border border-red-500/30 text-red-500 text-xs rounded-lg flex items-center gap-1.5 font-medium">
+              <AlertCircle size={14} className="shrink-0" />
+              <span>
+                A conference with subdomain <strong>"{formData.subdomain.trim().toLowerCase()}"</strong> already exists. Please choose a different subdomain or create a cohort under the existing conference.
+              </span>
+            </div>
+          )}
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">

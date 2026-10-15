@@ -1,4 +1,4 @@
-import { ArrowRight, CalendarDays, Check, Plus, Search, Trash2 } from 'lucide-react';
+import { AlertCircle, ArrowRight, CalendarDays, Check, Plus, Search, Trash2 } from 'lucide-react';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Popover, PopoverTrigger, PopoverContent } from '@/components/ui/popover';
 import { Calendar } from '@/components/ui/calendar';
@@ -11,6 +11,15 @@ import { useState, useMemo } from 'react';
 
 export function Wizard() {
   const store = useAppStore();
+
+  const enteredSubdomain = store.wizardSubdomain().trim().toLowerCase();
+  const isDuplicateSubdomain = Boolean(
+    !store.wizardTargetCohortId &&
+    enteredSubdomain &&
+    store.conferences.some(
+      (c) => c.subdomain?.toLowerCase() === enteredSubdomain && c._id !== store.wizardEditId
+    )
+  );
 
   return (
     <div className="space-y-6">
@@ -86,9 +95,16 @@ export function Wizard() {
               <input
                 type="text"
                 value={store.wizardSubdomain()}
-                onChange={(e) => store.setWizardSubdomain(e.target.value.toLowerCase().replace(/[^a-z0-9-]+/g, '-'))}
+                onChange={(e) => {
+                  store.setWizardSubdomain(e.target.value.toLowerCase().replace(/[^a-z0-9-]+/g, '-'));
+                  if (store.wizardError) store.setWizardError('');
+                }}
                 placeholder={store.wizardTitle().trim() ? store.wizardTitle().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 63) : 'event-slug'}
-                className="flex-1 px-6 py-4 bg-muted/20 border border-foreground/10 rounded-2xl text-base text-foreground placeholder:text-muted-foreground/60 focus:outline-none focus:border-secondary focus:ring-4 focus:ring-secondary/10 transition duration-200"
+                className={`flex-1 px-6 py-4 bg-muted/20 border rounded-2xl text-base text-foreground placeholder:text-muted-foreground/60 focus:outline-none transition duration-200 ${
+                  isDuplicateSubdomain
+                    ? 'border-red-500/80 focus:border-red-500 focus:ring-4 focus:ring-red-500/10'
+                    : 'border-foreground/10 focus:border-secondary focus:ring-4 focus:ring-secondary/10'
+                }`}
               />
             </div>
             <p className="text-xs text-muted-foreground mt-1.5 font-mono">
@@ -98,6 +114,14 @@ export function Wizard() {
                 return `https://${value}.${ROOT_DOMAIN}`;
               })()}
             </p>
+            {isDuplicateSubdomain && (
+              <div className="mt-2.5 p-3.5 bg-red-500/10 border border-red-500/30 text-red-500 text-xs rounded-xl flex items-center gap-2 font-medium">
+                <AlertCircle size={16} className="shrink-0" />
+                <span>
+                  A conference with subdomain <strong>"{enteredSubdomain}"</strong> already exists. Please choose a different subdomain or create a cohort under the existing conference.
+                </span>
+              </div>
+            )}
           </div>
 
           <div>
@@ -722,12 +746,6 @@ export function Wizard() {
               />
             </div>
           </div>
-
-          {store.wizardError && (
-            <div className="p-3 bg-red-500/10 border border-red-500/30 text-red-500 text-sm rounded-lg text-center font-medium">
-              {store.wizardError}
-            </div>
-          )}
         </div>
       )}
 
@@ -843,6 +861,13 @@ export function Wizard() {
               No committee members added yet. Click "Add Member" to create one.
             </div>
           )}
+        </div>
+      )}
+
+      {store.wizardError && (
+        <div className="p-3.5 bg-red-500/10 border border-red-500/30 text-red-500 text-sm rounded-xl font-medium flex items-center gap-2">
+          <AlertCircle size={16} className="shrink-0" />
+          <span>{store.wizardError}</span>
         </div>
       )}
 

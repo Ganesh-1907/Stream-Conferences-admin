@@ -186,6 +186,8 @@ interface AppStoreValue {
   wizardEditId: string | null;
   wizardSaving: boolean;
   wizardError: string;
+  setWizardError: (v: string) => void;
+  wizardTargetCohortId: string | null;
   setWizardStep: (step: number) => void;
   closeWizard: () => void;
   canGoNext: () => boolean;
@@ -801,10 +803,15 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
     ? ({
         ...baseEventPage,
         title: activeCohort.title || baseEventPage.title,
+        shortTitle: activeCohort.content?.shortTitle || activeCohort.title || baseEventPage.shortTitle || '',
         subdomain: activeCohort.subdomain || activeCohort.content?.subdomain || baseEventPage.subdomain || '',
         startDate: activeCohort.startDate || '',
         endDate: activeCohort.endDate || '',
         eventDate: activeCohort.startDate || '',
+        startTime: activeCohort.content?.startTime || '',
+        endTime: activeCohort.content?.endTime || '',
+        day: activeCohort.content?.day || '',
+        month: activeCohort.content?.month || '',
         assignedMentor: activeCohort.assignedMentor || null,
         description: activeCohort.content?.description || '',
         location: activeCohort.content?.location || '',
@@ -827,12 +834,15 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
         welcomeBannerTitle: activeCohort.content?.welcomeBannerTitle || '',
         welcomeBannerDescription: activeCohort.content?.welcomeBannerDescription || '',
         themeColor: activeCohort.content?.themeColor || '',
+        heroThemeColor: activeCohort.content?.heroThemeColor || '',
+        colorTheme: activeCohort.content?.colorTheme || '',
         theme: activeCohort.content?.theme || '',
         organizerContact: activeCohort.content?.organizerContact || {},
         socialLinks: activeCohort.content?.socialLinks || {},
         brochureUrl: activeCohort.content?.brochureUrl || '',
         bannerUrl: activeCohort.content?.bannerUrl || '',
         logoUrl: activeCohort.content?.logoUrl || '',
+        subjectImageUrl: activeCohort.content?.subjectImageUrl || '',
         scientificProgramUrl: activeCohort.content?.scientificProgramUrl || '',
         termsAndConditions: activeCohort.content?.termsAndConditions || '',
         about: activeCohort.content?.about || '',
@@ -2426,6 +2436,12 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
     if (wizardStep === 1) {
       if (!wizardTitle().trim()) return false;
       if (!wizardSubdomain().trim()) return false;
+      if (!wizardTargetCohortId) {
+        const targetSub = wizardSubdomain().trim().toLowerCase();
+        if (conferences.some((c) => c.subdomain?.toLowerCase() === targetSub && c._id !== wizardEditId)) {
+          return false;
+        }
+      }
       return true;
     }
     return true;
@@ -2435,6 +2451,12 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
     if (target === 1) return true;
     if (!wizardTitle().trim()) return false;
     if (!wizardSubdomain().trim()) return false;
+    if (!wizardTargetCohortId) {
+      const targetSub = wizardSubdomain().trim().toLowerCase();
+      if (conferences.some((c) => c.subdomain?.toLowerCase() === targetSub && c._id !== wizardEditId)) {
+        return false;
+      }
+    }
     return true;
   };
 
@@ -3222,6 +3244,8 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
     wizardEditId,
     wizardSaving,
     wizardError,
+    setWizardError,
+    wizardTargetCohortId,
     setWizardStep,
     closeWizard,
     canGoNext,
