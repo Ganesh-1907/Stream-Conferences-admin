@@ -6293,11 +6293,26 @@ function CohortsTab() {
     return m ? m.fullName : username;
   };
 
-  const handleSetCurrent = async (id: string) => {
-    try { 
-      await setCurrentCohort(id); 
-    } catch (err: any) { 
-      alertModal({ title: 'Error', message: err.message || 'Failed to set current cohort', type: 'danger' }); 
+  const handleSetCurrent = async (cohort: { _id: string; isCurrent?: boolean; content?: Record<string, unknown> }) => {
+    // Making a cohort primary switches the subdomain root to that cohort's
+    // content. Warn when it has no content yet so the root doesn't go blank.
+    if (!cohort.isCurrent) {
+      const hasContent = Boolean(cohort.content && Object.keys(cohort.content).length > 0);
+      if (!hasContent) {
+        const ok = await confirmModal({
+          title: 'Make Primary?',
+          message: 'This cohort has no content yet. The subdomain root will show empty sections until you fill in its content. Make it primary anyway?',
+          type: 'confirm',
+          confirmText: 'Make Primary',
+          cancelText: 'Cancel',
+        });
+        if (!ok) return;
+      }
+    }
+    try {
+      await setCurrentCohort(cohort._id);
+    } catch (err: any) {
+      alertModal({ title: 'Error', message: err.message || 'Failed to update primary cohort', type: 'danger' });
     }
   };
   const handleDelete = async (id: string) => {
@@ -6366,7 +6381,7 @@ function CohortsTab() {
                     <td className="p-4 font-mono text-xs font-bold text-accent whitespace-nowrap">{c.cohortId || '—'}</td>
                     <td className="p-4 font-semibold">
                       {labelFor(c)}
-                      {c.isCurrent && <span className="ml-2 px-2 py-0.5 bg-green-500/10 text-green-500 text-[10px] font-bold rounded">Current</span>}
+                      {c.isCurrent && <span className="ml-2 px-2 py-0.5 bg-green-500/10 text-green-500 text-[10px] font-bold rounded">Primary</span>}
                       {c.title && <div className="text-xs text-muted-foreground font-normal mt-0.5">{c.title}</div>}
                     </td>
                     <td className="p-4 text-xs text-muted-foreground whitespace-nowrap">
@@ -6423,8 +6438,8 @@ function CohortsTab() {
                                 Assign Mentor
                               </DropdownMenuItem>
                             )}
-                            <DropdownMenuItem onClick={() => handleSetCurrent(c._id)} className="w-full text-left px-4 py-2.5 text-[13px] hover:bg-foreground/5 transition duration-150 text-foreground font-semibold cursor-pointer rounded-lg">
-                              {c.isCurrent ? 'Unset Current' : 'Set Current'}
+                            <DropdownMenuItem onClick={() => handleSetCurrent(c)} className="w-full text-left px-4 py-2.5 text-[13px] hover:bg-foreground/5 transition duration-150 text-foreground font-semibold cursor-pointer rounded-lg">
+                              {c.isCurrent ? 'Unset Primary' : 'Make Primary'}
                             </DropdownMenuItem>
                             <DropdownMenuSeparator className="border-t border-foreground/5 my-1" />
                             <DropdownMenuItem onClick={() => handleDelete(c._id)} className="w-full text-left px-4 py-2.5 text-[13px] hover:bg-red-500/10 text-red-500 hover:text-red-600 transition duration-150 font-bold cursor-pointer rounded-lg focus:text-red-600 focus:bg-red-500/10">
@@ -6585,9 +6600,12 @@ function AddCohortModal({
               <input type="date" value={endDate} onChange={(e) => setEndDate(e.target.value)} className="w-full px-3 py-2 bg-background border border-foreground/10 rounded-lg text-sm" />
             </div>
             <div className="flex items-end md:col-span-2">
-              <label className="flex items-center gap-2 text-sm font-semibold pb-2">
-                <input type="checkbox" checked={isCurrent} onChange={(e) => setIsCurrent(e.target.checked)} className="rounded" />
-                Set as current
+              <label className="flex items-start gap-2 text-sm font-semibold pb-2 cursor-pointer">
+                <input type="checkbox" checked={isCurrent} onChange={(e) => setIsCurrent(e.target.checked)} className="rounded mt-0.5" />
+                <span>
+                  Make primary
+                  <span className="block text-xs text-muted-foreground font-normal">Subdomain root opens this cohort instead of the main conference.</span>
+                </span>
               </label>
             </div>
           </div>

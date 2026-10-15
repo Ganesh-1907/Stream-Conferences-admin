@@ -122,7 +122,8 @@ export const cohortSubdomainUrlFor = (subdomain: string | null | undefined): str
   return `${protocol}://${subdomain}.${ROOT_DOMAIN}`;
 };
 
-// Build the public site URL for a specific cohort. Cohorts are batch-scoped under
+// Build the public site URL for a specific cohort. The primary (isCurrent)
+// cohort opens at the subdomain root; other cohorts are year-qualified under
 // the parent event's subdomain, e.g. https://orthopedics.streamconferences.com/2026/b1.
 export const cohortSiteUrlFor = (
   eventSubdomain: string | null | undefined,
@@ -131,6 +132,7 @@ export const cohortSiteUrlFor = (
   if (!eventSubdomain) return null;
   const protocol = ROOT_DOMAIN === 'localhost' ? 'http' : 'https';
   const base = `${protocol}://${eventSubdomain}.${ROOT_DOMAIN}`;
+  if (cohort.isCurrent) return base;
   // Year-qualified so multiple years coexist unambiguously (/2026/b1 vs /2027/b1).
   return cohort.year ? `${base}/${cohort.year}/b${cohort.batchNo}` : `${base}/b${cohort.batchNo}`;
 };
