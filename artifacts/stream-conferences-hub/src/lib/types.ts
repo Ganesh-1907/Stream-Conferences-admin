@@ -37,7 +37,8 @@ export type Tab =
   | 'brochure'
   | 'abstractTemplate'
   | 'websiteEnquiries'
-  | 'imageGuidelines';
+  | 'imageGuidelines'
+  | 'profile';
 
 export interface MainBrochureItem {
   _id?: string;
@@ -194,6 +195,13 @@ export interface VenueDetails {
   description?: string;
   images?: string[];
   moreInfo?: string;
+  importantDates?: ImportantDateItem[];
+}
+
+export interface ImportantDateItem {
+  id?: string;
+  label?: string;
+  date?: string;
 }
 
 export interface FeeSubItem {
@@ -290,6 +298,7 @@ export interface Conference {
   mcCode?: string;
   metaTitle?: string;
   metaDescription?: string;
+  pageMetaTitles?: Record<string, string>;
   socialLinks?: {
     facebook?: string;
     twitter?: string;

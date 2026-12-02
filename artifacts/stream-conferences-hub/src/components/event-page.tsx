@@ -2,7 +2,7 @@ import { AbstractTemplateTab } from '@/components/tabs/abstract-template-tab';
 import { LiveChatTab } from '@/components/tabs/live-chat-tab';
 import { useAppStore } from '@/store/app-store';
 import { registerLinkFor, subdomainUrlFor, mediaUrl, cohortSiteUrlFor, stringToDate, dateToString, compressImage, formatTime12h, formatConferenceSchedule } from '@/lib/utils';
-import { EventPageTab, Speaker, ProgramDay, FAQ, EventPartner, VenueDetails, CityAttractionItem, CourseCohort, Conference, EventType, FeeEntry, FeeGroup, DeadlineTier, FeeCategory, FeeSubItem, AccommodationFeeItem, GlobalAddonGroup, Contact } from '@/lib/types';
+import { EventPageTab, Speaker, ProgramDay, FAQ, EventPartner, VenueDetails, CityAttractionItem, ImportantDateItem, CourseCohort, Conference, EventType, FeeEntry, FeeGroup, DeadlineTier, FeeCategory, FeeSubItem, AccommodationFeeItem, GlobalAddonGroup, Contact } from '@/lib/types';
 import { API_BASE } from '@/lib/constants';
 import { PaginationBar } from '@/components/ui/pagination-bar';
 import { usePagination } from '@/hooks/use-pagination';
@@ -80,7 +80,7 @@ const SUBTAB_GROUPS: SubtabGroup[] = [
       { tab: 'payments', label: 'Payments', icon: Receipt },
       { tab: 'abstracts', label: 'Abstracts', icon: FileCheck },
       { tab: 'enquiries', label: 'Enquiries', icon: MessageSquare },
-      { tab: 'live-chat', label: 'Live Chat', icon: MessageSquare },
+      { tab: 'live-chat', label: 'Live Chat', icon: MessageSquare, mentorHidden: true },
       { tab: 'brochures', label: 'Brochure Leads', icon: Download },
       { tab: 'cohorts', label: 'Cohorts', icon: GraduationCap, mentorHidden: true },
     ],
@@ -233,7 +233,7 @@ export function EventPage() {
             {store.eventPageTab === 'organizing-committee' && <OrganizingCommitteeTab />}
             {store.eventPageTab === 'venue-details' && <VenueDetailsTab />}
             {store.eventPageTab === 'seo-config' && <SeoConfigTab />}
-            {store.eventPageTab === 'live-chat' && <LiveChatTab conferenceId={eventPage?._id} conferenceTitle={eventPage?.title} eventId={eventPage?.eventId} />}
+            {store.eventPageTab === 'live-chat' && store.user?.role !== 'mentor' && <LiveChatTab conferenceId={eventPage?._id} conferenceTitle={eventPage?.title} eventId={eventPage?.eventId} />}
           </main>
         </div>
       </div>
@@ -537,7 +537,7 @@ export function EventPage() {
         {store.eventPageTab === 'venue-details' && <VenueDetailsTab />}
         {store.eventPageTab === 'cohorts' && <CohortsTab />}
         {store.eventPageTab === 'seo-config' && <SeoConfigTab />}
-        {store.eventPageTab === 'live-chat' && <LiveChatTab conferenceId={eventPage?._id} conferenceTitle={eventPage?.title} eventId={eventPage?.eventId} />}
+        {store.eventPageTab === 'live-chat' && store.user?.role !== 'mentor' && <LiveChatTab conferenceId={eventPage?._id} conferenceTitle={eventPage?.title} eventId={eventPage?.eventId} />}
       </main>
     </div>
   </div>
@@ -2988,6 +2988,32 @@ function WelcomeBannerTab() {
   );
 }
 
+const PAGE_META_TITLE_FIELDS: { key: string; label: string }[] = [
+  { key: 'homePage', label: 'Home Page' },
+  { key: 'abstractSubmission', label: 'Abstract Submission' },
+  { key: 'callForAbstract', label: 'Call For Abstract' },
+  { key: 'venueHospitality', label: 'Venue Hospitality' },
+  { key: 'helpDesk', label: 'Help Desk' },
+  { key: 'aboutUs', label: 'About us' },
+  { key: 'conferenceBrochure', label: 'Conference Brochure' },
+  { key: 'scientificProgram', label: 'Scientific Program' },
+  { key: 'posterAward', label: 'Poster Award' },
+  { key: 'registration', label: 'Registration' },
+  { key: 'sponsors', label: 'Sponsors' },
+  { key: 'venue', label: 'Venue' },
+  { key: 'faq', label: 'FAQ' },
+  { key: 'termsAndConditions', label: 'Terms and Conditions' },
+  { key: 'privacyPolicy', label: 'Privacy Policy' },
+  { key: 'posters', label: 'Posters' },
+  { key: 'organizingCommittee', label: 'Organizing Committee' },
+  { key: 'exhibition', label: 'Exhibition' },
+  { key: 'renownedSpeakers', label: 'Renowned Speakers' },
+  { key: 'speakerGuidelines', label: 'Speaker Guidelines' },
+  { key: 'cancellationPolicy', label: 'Cancellation Policy' },
+  { key: 'mediaPartners', label: 'Media Partners' },
+  { key: 'collaborators', label: 'Collaborators' },
+];
+
 function SeoConfigTab() {
   const { eventPage, updateEventFields, eventPageMode, user } = useAppStore();
   const isEditMode = eventPageMode === 'edit';
@@ -3005,6 +3031,7 @@ function SeoConfigTab() {
   const [mcCode, setMcCode] = useState((eventPage as any)?.mcCode || '');
   const [metaTitle, setMetaTitle] = useState((eventPage as any)?.metaTitle || '');
   const [metaDescription, setMetaDescription] = useState((eventPage as any)?.metaDescription || '');
+  const [pageMetaTitles, setPageMetaTitles] = useState<Record<string, string>>((eventPage as any)?.pageMetaTitles || {});
   const [savingSeo, setSavingSeo] = useState(false);
   const [savedSuccess, setSavedSuccess] = useState(false);
 
@@ -3014,6 +3041,7 @@ function SeoConfigTab() {
     setMcCode((eventPage as any)?.mcCode || '');
     setMetaTitle((eventPage as any)?.metaTitle || '');
     setMetaDescription((eventPage as any)?.metaDescription || '');
+    setPageMetaTitles((eventPage as any)?.pageMetaTitles || {});
   }, [eventPage]);
 
   const handleSaveSeo = async () => {
@@ -3024,6 +3052,7 @@ function SeoConfigTab() {
       mcCode,
       metaTitle,
       metaDescription,
+      pageMetaTitles,
     });
     setSavingSeo(false);
     setSavedSuccess(true);
@@ -3112,6 +3141,29 @@ function SeoConfigTab() {
             className="w-full px-3.5 py-2 bg-background border border-foreground/10 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 resize-y"
             readOnly={!isEditMode}
           />
+        </div>
+      </div>
+
+      {/* Page Meta Titles */}
+      <div className="bg-muted/20 border border-foreground/10 rounded-2xl p-6 shadow-xs">
+        <div className="mb-4">
+          <h4 className="text-sm font-bold tracking-tight">Page Meta Titles</h4>
+          <p className="text-xs text-muted-foreground mt-0.5">Set a custom browser-tab title for each page on the conference website. Leave a field blank to use the page's default title.</p>
+        </div>
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          {PAGE_META_TITLE_FIELDS.map((field) => (
+            <div key={field.key}>
+              <label className="text-xs font-bold uppercase tracking-wider text-muted-foreground mb-1 block">{field.label}</label>
+              <input
+                type="text"
+                value={pageMetaTitles[field.key] || ''}
+                onChange={(e) => setPageMetaTitles((prev) => ({ ...prev, [field.key]: e.target.value }))}
+                placeholder={field.label}
+                className="w-full px-3.5 py-2 bg-background border border-foreground/10 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/20"
+                readOnly={!isEditMode}
+              />
+            </div>
+          ))}
         </div>
       </div>
     </div>
@@ -3330,7 +3382,7 @@ function TracksTab() {
             </div>
             <div>
               <FileUploadCard
-                title="Track Banner Image (1500 × 500 px • 3:1 Ratio)"
+                title="Track Banner Image (1500 × 1000 px • 3:2 Ratio)"
                 accept="image/*"
                 preview={formData.image ? mediaUrl(formData.image) : ''}
                 onSelect={handleImageSelect}
@@ -4977,6 +5029,16 @@ function VenueDetailsTab() {
     return [];
   };
 
+  const parseInitialImportantDates = (sourceVd: any): ImportantDateItem[] => {
+    if (Array.isArray(sourceVd?.importantDates)) {
+      return sourceVd.importantDates.map((item: any) => ({
+        label: typeof item === 'object' && item?.label !== undefined ? item.label : (typeof item === 'string' ? item : ''),
+        date: typeof item === 'object' && item?.date ? formatIsoDate(item.date) : '',
+      }));
+    }
+    return [];
+  };
+
   const vd: VenueDetails = (eventPage as any)?.venueDetails || {};
   const ep = (eventPage as any) || {};
 
@@ -5003,6 +5065,7 @@ function VenueDetailsTab() {
     ],
     cityAttractions: parseInitialCityAttractions(vd),
     description: vd.description || '',
+    importantDates: parseInitialImportantDates(vd),
   });
 
   const [saving, setSaving] = useState(false);
@@ -5047,6 +5110,7 @@ function VenueDetailsTab() {
       ],
       cityAttractions: parseInitialCityAttractions(curVd),
       description: curVd.description || '',
+      importantDates: parseInitialImportantDates(curVd),
     });
   }, [eventPage]);
 
@@ -5244,6 +5308,28 @@ function VenueDetailsTab() {
     });
   };
 
+  const handleAddImportantDate = () => {
+    setFormData(prev => ({
+      ...prev,
+      importantDates: [...(prev.importantDates || []), { label: '', date: '' }]
+    }));
+  };
+
+  const handleUpdateImportantDate = (index: number, field: 'label' | 'date', value: string) => {
+    setFormData(prev => {
+      const next = [...(prev.importantDates || [])];
+      next[index] = { ...next[index], [field]: value };
+      return { ...prev, importantDates: next };
+    });
+  };
+
+  const handleRemoveImportantDate = (index: number) => {
+    setFormData(prev => ({
+      ...prev,
+      importantDates: (prev.importantDates || []).filter((_, i) => i !== index)
+    }));
+  };
+
   // Save changes
   const handleSave = async () => {
     setSaveError('');
@@ -5274,6 +5360,10 @@ function VenueDetailsTab() {
         cityAttractions: formData.cityAttractions,
         description: formData.description || '',
         images: [formData.mainImage, ...formData.subImages].filter(Boolean),
+        importantDates: (formData.importantDates || []).map(d => ({
+          label: d.label || '',
+          date: d.date ? d.date : undefined,
+        })),
       };
 
       const ok = await updateEventFields({
@@ -5344,6 +5434,35 @@ function VenueDetailsTab() {
               <p className="text-base font-semibold">{formatTime12h(formData.endTime) || '—'}</p>
             </div>
           </div>
+        </div>
+
+        {/* Important Dates (read-only) */}
+        <div className="bg-card/70 border border-foreground/10 rounded-2xl p-6 space-y-4 shadow-xs">
+          <div className="flex items-center gap-2.5 border-b border-foreground/10 pb-3">
+            <div className="w-8 h-8 rounded-xl bg-primary/10 text-primary flex items-center justify-center shrink-0">
+              <CalendarDays size={16} />
+            </div>
+            <div>
+              <h4 className="text-sm font-bold tracking-tight text-foreground">Important Dates</h4>
+              <p className="text-[11px] text-muted-foreground">Key milestones and deadlines</p>
+            </div>
+          </div>
+          {(formData.importantDates || []).length === 0 ? (
+            <div className="text-xs text-muted-foreground italic">No important dates added.</div>
+          ) : (
+            <div className="space-y-2">
+              {(formData.importantDates || []).map((item, idx) => (
+                <div key={idx} className="flex items-center justify-between gap-4 bg-muted/20 p-3.5 rounded-xl border border-foreground/5">
+                  <div className="min-w-0">
+                    <span className="text-sm font-semibold block truncate">{item.label || `Date #${idx + 1}`}</span>
+                  </div>
+                  <span className="text-sm font-medium text-muted-foreground shrink-0">
+                    {formatFriendlyDate(item.date || '') || item.date || '—'}
+                  </span>
+                </div>
+              ))}
+            </div>
+          )}
         </div>
 
         {/* Section 2: Venue */}
@@ -5773,6 +5892,90 @@ function VenueDetailsTab() {
             </div>
           </div>
         </div>
+      </div>
+
+      {/* SECTION 1.5: IMPORTANT DATES */}
+      <div className="bg-card/70 border border-foreground/10 rounded-2xl p-6 space-y-5 shadow-xs">
+        <div className="flex items-center gap-2.5 border-b border-foreground/10 pb-3">
+          <div className="flex items-center gap-2.5">
+            <div className="w-8 h-8 rounded-xl bg-primary/10 text-primary flex items-center justify-center shrink-0">
+              <CalendarDays size={16} />
+            </div>
+            <div>
+              <h4 className="text-sm font-bold tracking-tight text-foreground">Important Dates</h4>
+              <p className="text-[11px] text-muted-foreground">Add any number of key milestones (submission, registration, deadlines, etc.)</p>
+            </div>
+          </div>
+        </div>
+
+        {(formData.importantDates || []).length === 0 ? (
+          <div className="p-6 border-2 border-dashed border-foreground/15 rounded-2xl text-center bg-muted/10 space-y-2">
+            <p className="text-xs text-muted-foreground">No important dates added yet.</p>
+            <button
+              type="button"
+              onClick={handleAddImportantDate}
+              className="px-3 py-1.5 bg-primary/10 hover:bg-primary/20 text-primary rounded-xl text-xs font-bold transition inline-flex items-center gap-1.5 cursor-pointer"
+            >
+              <Plus size={14} />
+              <span>Add Your First Date</span>
+            </button>
+          </div>
+        ) : (
+          <div className="overflow-hidden rounded-xl border border-foreground/15">
+            <table className="w-full text-left">
+              <thead>
+                <tr className="bg-muted/40 border-b border-foreground/10">
+                  <th className="px-4 py-2.5 text-[11px] font-bold uppercase tracking-wider text-muted-foreground w-[55%]">Label</th>
+                  <th className="px-4 py-2.5 text-[11px] font-bold uppercase tracking-wider text-muted-foreground w-[30%]">Date</th>
+                  <th className="px-4 py-2.5 text-[11px] font-bold uppercase tracking-wider text-muted-foreground w-[15%] text-right">Action</th>
+                </tr>
+              </thead>
+              <tbody>
+                {(formData.importantDates || []).map((item, idx) => (
+                  <tr key={idx} className="border-b border-foreground/10 last:border-b-0 bg-background">
+                    <td className="px-4 py-2.5 align-middle">
+                      <input
+                        type="text"
+                        className="w-full h-9 px-3 text-xs rounded-lg border border-input bg-background text-foreground shadow-xs focus:ring-1 focus:ring-primary outline-hidden"
+                        placeholder="e.g. Abstract Submission Deadline"
+                        value={item.label || ''}
+                        onChange={(e) => handleUpdateImportantDate(idx, 'label', e.target.value)}
+                      />
+                    </td>
+                    <td className="px-4 py-2.5 align-middle">
+                      <input
+                        type="date"
+                        className="w-full h-9 px-3 text-xs rounded-lg border border-input bg-background text-foreground shadow-xs focus:ring-1 focus:ring-primary outline-hidden"
+                        value={item.date || ''}
+                        onChange={(e) => handleUpdateImportantDate(idx, 'date', e.target.value)}
+                      />
+                    </td>
+                    <td className="px-4 py-2.5 align-middle text-right">
+                      <button
+                        type="button"
+                        onClick={() => handleRemoveImportantDate(idx)}
+                        className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-semibold text-red-600 dark:text-red-400 hover:bg-red-500/10 rounded-lg transition cursor-pointer"
+                        title="Delete"
+                      >
+                        <Trash2 size={14} />
+                        <span>Delete</span>
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+
+        <button
+          type="button"
+          onClick={handleAddImportantDate}
+          className="px-3.5 py-1.5 bg-primary text-primary-foreground hover:bg-primary/90 rounded-xl text-xs font-bold transition shadow-xs flex items-center gap-1.5 cursor-pointer w-fit"
+        >
+          <Plus size={14} />
+          <span>Add Date</span>
+        </button>
       </div>
 
       {/* SECTION 2: VENUE */}

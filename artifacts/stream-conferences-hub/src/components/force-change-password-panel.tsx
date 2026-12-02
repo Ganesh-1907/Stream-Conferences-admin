@@ -4,6 +4,8 @@ import { useAppStore } from '@/store/app-store';
 
 export function ForceChangePasswordPanel() {
   const { changePassword, handleLogout } = useAppStore();
+  const [currentPassword, setCurrentPassword] = useState('');
+  const [showCurrent, setShowCurrent] = useState(false);
   const [password, setPassword] = useState('');
   const [confirm, setConfirm] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -26,7 +28,7 @@ export function ForceChangePasswordPanel() {
 
     setLoading(true);
     try {
-      await changePassword(password);
+      await changePassword(currentPassword, password);
     } catch (err: any) {
       setError(err.message || 'Failed to update password');
     } finally {
@@ -65,6 +67,28 @@ export function ForceChangePasswordPanel() {
               <span>{error}</span>
             </div>
           )}
+
+          <div>
+            <label className="block text-xs font-bold uppercase tracking-wider text-muted-foreground mb-2">Temporary Password</label>
+            <div className="relative">
+              <input
+                required
+                type={showCurrent ? 'text' : 'password'}
+                value={currentPassword}
+                onChange={(e) => setCurrentPassword(e.target.value)}
+                placeholder="Password from your email"
+                className="w-full px-4 py-3 pr-11 bg-background border border-foreground/15 rounded-lg text-foreground focus:outline-none focus:border-secondary transition"
+              />
+              <button
+                type="button"
+                onClick={() => setShowCurrent(!showCurrent)}
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground transition p-1 cursor-pointer"
+                aria-label={showCurrent ? 'Hide password' : 'Show password'}
+              >
+                {showCurrent ? <EyeOff size={18} /> : <Eye size={18} />}
+              </button>
+            </div>
+          </div>
 
           <div>
             <label className="block text-xs font-bold uppercase tracking-wider text-muted-foreground mb-2">New Password</label>

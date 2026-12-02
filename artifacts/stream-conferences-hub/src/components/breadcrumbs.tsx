@@ -25,6 +25,7 @@ const TAB_LABELS: Record<string, string> = {
   brochure: 'Website Brochure',
   abstractTemplate: 'Abstract Submission Template',
   imageGuidelines: 'Image Guidelines',
+  profile: 'My Profile',
 };
 
 const EVENT_TAB_LABELS: Record<string, string> = {

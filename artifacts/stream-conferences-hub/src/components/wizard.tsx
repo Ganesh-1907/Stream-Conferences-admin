@@ -456,7 +456,7 @@ export function Wizard() {
               </div>
 
               <FileUploadCard
-                title="Track Banner Image (1500 × 500 px • 3:1 Ratio)"
+                title="Track Banner Image (1500 × 1000 px • 3:2 Ratio)"
                 preview={track.imagePreview || ''}
                 loading={store.trackImageLoading[ti] || false}
                 onSelect={(f) => store.handleTrackImageUpload(ti, f)}

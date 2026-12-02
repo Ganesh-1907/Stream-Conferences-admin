@@ -15,6 +15,7 @@ import { ConferencesTab } from '@/components/tabs/conferences-tab';
 import { BlogsTab } from '@/components/tabs/blogs-tab';
 import { LiveChatTab } from '@/components/tabs/live-chat-tab';
 import { UserWebsiteTab } from '@/components/tabs/user-website-tab';
+import { MyProfileTab } from '@/components/tabs/my-profile-tab';
 
 import { ImagePreviewModal } from '@/components/image-preview-modal';
 
@@ -98,7 +99,9 @@ function TabPanel() {
     case 'imageGuidelines':
       return <UserWebsiteTab />;
     case 'liveChat':
-      return store.user?.role === 'admin' || store.user?.role === 'mentor' ? <LiveChatTab /> : null;
+      return store.user?.role === 'admin' ? <LiveChatTab /> : null;
+    case 'profile':
+      return <MyProfileTab />;
     default:
       return null;
   }

@@ -364,6 +364,20 @@ const FONT_FAMILIES = [
   { label: 'Cursive', value: '"Dancing Script", "Great Vibes", Caveat, cursive', fontStyle: '"Dancing Script", "Great Vibes", cursive' },
   { label: 'Arial', value: 'Arial, Helvetica, sans-serif', fontStyle: 'Arial, sans-serif' },
   { label: 'Mono', value: 'ui-monospace, monospace', fontStyle: 'ui-monospace, monospace' },
+  { label: 'Sans serif', value: 'sans-serif', fontStyle: 'sans-serif' },
+  { label: 'Serif', value: 'serif', fontStyle: 'serif' },
+  { label: 'Wide', value: 'Impact, "Arial Black", sans-serif', fontStyle: 'Impact, "Arial Black", sans-serif' },
+  { label: 'Pacifico', value: 'Pacifico, cursive', fontStyle: 'Pacifico, cursive' },
+  { label: 'Libre Franklin', value: '"Libre Franklin", sans-serif', fontStyle: '"Libre Franklin", sans-serif' },
+  { label: 'Figtree', value: 'Figtree, sans-serif', fontStyle: 'Figtree, sans-serif' },
+  { label: 'Dancing Script', value: '"Dancing Script", cursive', fontStyle: '"Dancing Script", cursive' },
+  { label: 'Great Vibes', value: '"Great Vibes", cursive', fontStyle: '"Great Vibes", cursive' },
+  { label: 'Cambria', value: 'Cambria, Georgia, serif', fontStyle: 'Cambria, Georgia, serif' },
+  { label: 'Algerian', value: 'Algerian, Cinzel, serif', fontStyle: 'Algerian, Cinzel, serif' },
+  { label: 'Arial Black', value: '"Arial Black", Arial, sans-serif', fontStyle: '"Arial Black", Arial, sans-serif' },
+  { label: 'Tw Cen Mt', value: '"Tw Cen MT", "Century Gothic", sans-serif', fontStyle: '"Tw Cen MT", "Century Gothic", sans-serif' },
+  { label: 'Calibri', value: 'Calibri, "Segoe UI", sans-serif', fontStyle: 'Calibri, "Segoe UI", sans-serif' },
+  { label: 'Tahoma', value: 'Tahoma, Verdana, sans-serif', fontStyle: 'Tahoma, Verdana, sans-serif' },
 ];
 
 const HIGHLIGHT_COLORS = [
@@ -601,7 +615,7 @@ export function RichTextEditor({ value, content, onChange, placeholder, minHeigh
       const link = document.createElement('link');
       link.id = linkId;
       link.rel = 'stylesheet';
-      link.href = 'https://fonts.googleapis.com/css2?family=Caveat:wght@400;700&family=Cinzel:wght@400;700&family=Dancing+Script:wght@400;700&family=Great+Vibes&family=Playfair+Display:ital,wght@0,400;0,700;1,400&family=Lora:ital,wght@0,400;0,700;1,400&display=swap';
+      link.href = 'https://fonts.googleapis.com/css2?family=Caveat:wght@400;700&family=Cinzel:wght@400;700&family=Dancing+Script:wght@400;700&family=Figtree:ital,wght@0,400;0,500;0,600;0,700;1,400&family=Great+Vibes&family=Libre+Franklin:ital,wght@0,400;0,500;0,600;0,700;1,400&family=Lora:ital,wght@0,400;0,700;1,400&family=Pacifico&family=Playfair+Display:ital,wght@0,400;0,700;1,400&display=swap';
       document.head.appendChild(link);
     }
   }, []);

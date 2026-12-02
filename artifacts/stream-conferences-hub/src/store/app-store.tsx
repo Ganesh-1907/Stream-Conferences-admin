@@ -150,7 +150,6 @@ interface AppStoreValue {
   exhibitors: Exhibitor[];
   venues: Venue[];
   galleryItems: GalleryItem[];
-  profile: MentorProfile | null;
   mentors: MentorProfile[];
   refreshData: () => Promise<void>;
   loadTabData: (tab: Tab) => Promise<void>;
@@ -351,12 +350,8 @@ interface AppStoreValue {
   ensureMentorsAndVenues: (force?: boolean) => Promise<void>;
   handleLogoUpload: (kind: LogoKind, file: File | null) => void;
 
-  // Profile
-  profileForm: MentorProfile & { avatarPreview?: string };
-  setProfileForm: Dispatch<SetStateAction<MentorProfile & { avatarPreview?: string }>>;
-  saveProfile: () => Promise<void>;
-  handleProfileAvatarUpload: (file: File | null) => Promise<void>;
-  changePassword: (newPassword: string) => Promise<void>;
+  // Account
+  changePassword: (currentPassword: string, newPassword: string) => Promise<void>;
 
   // Per-event data
   eventDashboard: EventDashboard | null;
@@ -449,24 +444,6 @@ const EMPTY_VENUE_FORM: VenueFormState = {
   locationUrl: '',
 };
 
-const EMPTY_PROFILE: MentorProfile & { avatarPreview?: string } = {
-  username: '',
-  fullName: '',
-  title: '',
-  bio: '',
-  avatar: '',
-  avatarPreview: '',
-  email: '',
-  phone: '',
-  location: '',
-  linkedin: '',
-  website: '',
-  expertise: [],
-  education: [],
-  experiences: [],
-  certifications: [],
-};
-
 const ADMIN_USER_KEY = 'stream-admin-user';
 const ADMIN_SESSION_EXPIRES_KEY = 'stream-admin-session-expires';
 const SESSION_WINDOW_MS = 4 * 60 * 60 * 1000;
@@ -523,7 +500,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
   const VALID_TABS: Tab[] = [
     'overview','conferences','blogs','mediaPartners','collaborators','venues',
     'mentors','liveChat','userWebsite','gallery','brochure','abstractTemplate','websiteEnquiries',
-    'imageGuidelines'
+    'imageGuidelines','profile'
   ];
   const getTabFromHash = (): Tab => {
     const hash = window.location.hash.replace('#', '');
@@ -546,7 +523,6 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
   const [galleryItems, setGalleryItems] = useState<GalleryItem[]>([]);
   const [mainBrochure, setMainBrochure] = useState<MainBrochureItem | null>(null);
   const [abstractTemplate, setAbstractTemplate] = useState<MainBrochureItem | null>(null);
-  const [profile, setProfile] = useState<MentorProfile | null>(null);
   const [mentors, setMentors] = useState<MentorProfile[]>([]);
   const [loadingData, setLoadingData] = useState(false);
 
@@ -695,9 +671,6 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
   const [exhibitorForm, setExhibitorForm] = useState<PartnerFormState>(EMPTY_PARTNER_FORM);
   const [venueForm, setVenueForm] = useState<VenueFormState>(EMPTY_VENUE_FORM);
 
-  // Profile
-  const [profileForm, setProfileForm] = useState<MentorProfile & { avatarPreview?: string }>(EMPTY_PROFILE);
-
   // Per-event extras
   const [viewingParticipant, setViewingParticipant] = useState<Registration | null>(null);
 
@@ -786,6 +759,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
             mcCode: '',
             metaTitle: '',
             metaDescription: '',
+            pageMetaTitles: {},
           } as any as Conference)
         : (currentEvent && currentEvent._id === eventPageId
             ? currentEvent
@@ -856,6 +830,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
         mcCode: activeCohort.content?.mcCode || '',
         metaTitle: activeCohort.content?.metaTitle || '',
         metaDescription: activeCohort.content?.metaDescription || '',
+        pageMetaTitles: activeCohort.content?.pageMetaTitles || {},
         globalAddons: Array.isArray(activeCohort.content?.globalAddons) ? activeCohort.content.globalAddons : [],
         globalAddonTitle: activeCohort.content?.globalAddonTitle || '',
         accommodationFees: Array.isArray(activeCohort.content?.accommodationFees) ? activeCohort.content.accommodationFees : [],
@@ -1137,27 +1112,6 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
     setConfFaqs([]); setConfPartners([]); setConfSponsors([]); setConfMediaPartners([]); setConfOrganizingCommittee([]); setConfGuidelines(''); setConfTerms('');
     setBlogTitle(''); setBlogLabel(''); setBlogCopy(''); setBlogContent('');
     setBlogBannerUrl(''); setBlogBannerPreview('');
-  };
-
-  const loadProfile = async () => {
-    if (!user) return;
-    const headers: Record<string, string> = {
-      'x-user-role': user.role,
-      'x-user-name': user.username,
-    };
-    try {
-      const profileRes = await fetch(`${API_BASE}/mentors/me`, { headers });
-      if (profileRes.ok) {
-        const prof = await profileRes.json();
-        setProfile(prof);
-        setProfileForm({ ...prof, avatarPreview: prof.avatar ? mediaUrl(prof.avatar) : '' });
-      } else {
-        setProfile(null);
-        setProfileForm((cur) => ({ ...cur, username: user.username }));
-      }
-    } catch (e) {
-      console.error('Failed to load profile', e);
-    }
   };
 
   const loadTabData = async (tab: Tab) => {
@@ -3055,63 +3009,14 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
     })();
   };
 
-  const saveProfile = async () => {
-    if (!user) return;
-    const headers: Record<string, string> = { 'Content-Type': 'application/json', 'x-user-role': user.role, 'x-user-name': user.username };
-    try {
-      const res = await fetch(`${API_BASE}/mentors/me`, {
-        method: 'PUT',
-        headers,
-        body: JSON.stringify({
-          fullName: profileForm.fullName,
-          title: profileForm.title,
-          bio: profileForm.bio,
-          avatar: profileForm.avatar,
-          email: profileForm.email,
-          phone: profileForm.phone,
-          location: profileForm.location,
-          linkedin: profileForm.linkedin,
-          website: profileForm.website,
-          expertise: profileForm.expertise,
-          education: profileForm.education,
-          experiences: profileForm.experiences,
-          certifications: profileForm.certifications,
-        }),
-      });
-      if (!res.ok) throw new Error((await res.json()).error || 'Failed to save profile');
-      alertModal({ title: 'Profile Updated', message: 'Your profile has been saved successfully.', type: 'success' });
-      refreshData();
-    } catch (err: any) {
-      alertModal({ title: 'Error', message: err.message || 'Failed to save profile', type: 'danger' });
-    }
-  };
-
-  const handleProfileAvatarUpload = async (file: File | null) => {
-    if (!file || !user) return;
-    const reader = new FileReader();
-    reader.onload = () => setProfileForm((cur) => ({ ...cur, avatarPreview: String(reader.result || '') }));
-    reader.readAsDataURL(file);
-    try {
-      const compressed = await compressImage(file);
-      const fd = new FormData();
-      fd.append('file', compressed);
-      const res = await fetch(`${API_BASE}/uploads/upload`, { method: 'POST', headers: { 'x-user-role': user.role, 'x-user-name': user.username }, body: fd });
-      if (!res.ok) throw new Error('Upload failed');
-      const data = await res.json();
-      setProfileForm((cur) => ({ ...cur, avatar: data.url }));
-    } catch (err) {
-      alertModal({ title: 'Upload Failed', message: 'Failed to upload avatar image', type: 'danger' });
-    }
-  };
-
-  const changePassword = async (newPassword: string) => {
+  const changePassword = async (currentPassword: string, newPassword: string) => {
     if (!user) return;
     const headers: Record<string, string> = { 'Content-Type': 'application/json', 'x-user-role': user.role, 'x-user-name': user.username };
     try {
       const res = await fetch(`${API_BASE}/auth/change-password`, {
         method: 'POST',
         headers,
-        body: JSON.stringify({ newPassword }),
+        body: JSON.stringify({ currentPassword, newPassword }),
       });
       if (!res.ok) throw new Error((await res.json()).error || 'Failed to change password');
       alertModal({ title: 'Success', message: 'Password changed successfully', type: 'success' });
@@ -3211,7 +3116,6 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
     exhibitors,
     venues,
     galleryItems,
-    profile,
     mentors,
     ensureMentorsAndVenues,
     refreshData,
@@ -3399,10 +3303,6 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
     deleteVenue,
     toggleVenueStatus,
     handleLogoUpload,
-    profileForm,
-    setProfileForm,
-    saveProfile,
-    handleProfileAvatarUpload,
     changePassword,
     eventDashboard,
     eventParticipants,

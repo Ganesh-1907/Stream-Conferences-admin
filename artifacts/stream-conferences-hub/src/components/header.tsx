@@ -12,6 +12,7 @@ import {
   CalendarDays,
   Video,
   FileText,
+  User,
 } from 'lucide-react';
 import { useState, useRef, useEffect } from 'react';
 import { useTheme } from '@/hooks/use-theme';
@@ -157,8 +158,8 @@ export function Header() {
             )}
           </button>
 
-          {/* Live Chat (Admin & Mentor) */}
-          {(user?.role === 'admin' || user?.role === 'mentor') && (
+          {/* Live Chat (Admin only) */}
+          {user?.role === 'admin' && (
             <button
               type="button"
               onClick={() => handleNavClick('liveChat')}
@@ -245,8 +246,23 @@ export function Header() {
                   </div>
                 </div>
 
-                {/* Logout Action */}
+                {/* View Profile */}
                 <div className="pt-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setUserMenuOpen(false);
+                      handleNavClick('profile');
+                    }}
+                    className="w-full flex items-center gap-2 px-3 py-2 text-xs font-semibold text-foreground hover:bg-foreground/5 rounded-lg transition cursor-pointer"
+                  >
+                    <User size={15} />
+                    <span>View Profile</span>
+                  </button>
+                </div>
+
+                {/* Logout Action */}
+                <div className="pt-1">
                   <button
                     type="button"
                     onClick={() => {
