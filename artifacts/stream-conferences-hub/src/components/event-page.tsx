@@ -3145,12 +3145,20 @@ function PageMetaTab() {
   const [pageMeta, setPageMeta] = useState<Record<string, { title?: string; description?: string; keywords?: string }>>((eventPage as any)?.pageMeta || {});
   const [saving, setSaving] = useState(false);
   const [savedSuccess, setSavedSuccess] = useState(false);
+  const [saveError, setSaveError] = useState(false);
 
   useEffect(() => {
     setPageMeta((eventPage as any)?.pageMeta || {});
   }, [eventPage]);
 
+  const hasInvalid = Object.values(pageMeta).some((m) => (m?.title || '').length > 60 || (m?.description || '').length > 160);
+
   const handleSave = async () => {
+    if (hasInvalid) {
+      setSaveError(true);
+      return;
+    }
+    setSaveError(false);
     setSaving(true);
     await updateEventFields({ pageMeta });
     setSaving(false);
@@ -3171,11 +3179,12 @@ function PageMetaTab() {
         </div>
         {isEditMode && (
           <div className="flex items-center gap-3">
+            {saveError && <span className="text-xs text-red-500 font-semibold">Meta Title must be ≤ 60 and Meta Description ≤ 160 characters.</span>}
             {savedSuccess && <span className="text-xs text-green-500 font-semibold flex items-center gap-1"><Check size={14} /> Saved!</span>}
             <button
               type="button"
               onClick={handleSave}
-              disabled={saving}
+              disabled={saving || hasInvalid}
               className="px-4 py-2 bg-primary text-primary-foreground font-bold rounded-xl text-xs disabled:opacity-50 cursor-pointer shadow-sm hover:opacity-90 transition flex items-center gap-1.5"
             >
               <Save size={14} />
@@ -3205,7 +3214,7 @@ function PageMetaTab() {
                     </label>
                     <input
                       type="text"
-                      maxLength={70}
+                      maxLength={60}
                       value={meta.title || ''}
                       onChange={(e) => updateField(field.key, 'title', e.target.value)}
                       placeholder="Custom browser-tab title"
@@ -3219,7 +3228,7 @@ function PageMetaTab() {
                     </label>
                     <textarea
                       rows={2}
-                      maxLength={200}
+                      maxLength={160}
                       value={meta.description || ''}
                       onChange={(e) => updateField(field.key, 'description', e.target.value)}
                       placeholder="Short page description for search engines"
