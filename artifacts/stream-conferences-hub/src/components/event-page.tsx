@@ -80,7 +80,7 @@ const SUBTAB_GROUPS: SubtabGroup[] = [
       { tab: 'payments', label: 'Payments', icon: Receipt },
       { tab: 'abstracts', label: 'Abstracts', icon: FileCheck },
       { tab: 'enquiries', label: 'Enquiries', icon: MessageSquare },
-      { tab: 'live-chat', label: 'Live Chat', icon: MessageSquare, mentorHidden: true },
+      { tab: 'live-chat', label: 'Live Chat', icon: MessageSquare },
       { tab: 'brochures', label: 'Brochure Leads', icon: Download },
       { tab: 'cohorts', label: 'Cohorts', icon: GraduationCap, mentorHidden: true },
     ],
@@ -233,7 +233,7 @@ export function EventPage() {
             {store.eventPageTab === 'organizing-committee' && <OrganizingCommitteeTab />}
             {store.eventPageTab === 'venue-details' && <VenueDetailsTab />}
             {store.eventPageTab === 'seo-config' && <SeoConfigTab />}
-            {store.eventPageTab === 'live-chat' && store.user?.role !== 'mentor' && <LiveChatTab conferenceId={eventPage?._id} conferenceTitle={eventPage?.title} eventId={eventPage?.eventId} />}
+            {store.eventPageTab === 'live-chat' && <LiveChatTab conferenceId={eventPage?._id} conferenceTitle={eventPage?.title} eventId={eventPage?.eventId} />}
           </main>
         </div>
       </div>
@@ -537,7 +537,7 @@ export function EventPage() {
         {store.eventPageTab === 'venue-details' && <VenueDetailsTab />}
         {store.eventPageTab === 'cohorts' && <CohortsTab />}
         {store.eventPageTab === 'seo-config' && <SeoConfigTab />}
-        {store.eventPageTab === 'live-chat' && store.user?.role !== 'mentor' && <LiveChatTab conferenceId={eventPage?._id} conferenceTitle={eventPage?.title} eventId={eventPage?.eventId} />}
+        {store.eventPageTab === 'live-chat' && <LiveChatTab conferenceId={eventPage?._id} conferenceTitle={eventPage?.title} eventId={eventPage?.eventId} />}
       </main>
     </div>
   </div>
@@ -2964,15 +2964,12 @@ function WelcomeBannerTab() {
 
       <div className="space-y-4 bg-muted/20 border border-foreground/10 rounded-2xl p-6 shadow-xs">
         <div>
-          <label className="text-xs font-bold uppercase tracking-wider text-muted-foreground mb-1 block">Banner Title</label>
-          <input
-            type="text"
-            value={title}
-            onChange={(e) => setTitle(e.target.value)}
-            placeholder="e.g. Welcome to International Scientific Summit"
-            className="w-full px-3.5 py-2 bg-background border border-foreground/10 rounded-xl text-sm"
-            readOnly={!isEditMode}
-          />
+          <label className="text-xs font-bold uppercase tracking-wider text-muted-foreground mb-1 block">Banner Title (Tiptap Editor)</label>
+          {isEditMode ? (
+            <RichTextEditor value={title} onChange={setTitle} placeholder="e.g. Welcome to International Scientific Summit" minHeight={80} />
+          ) : (
+            <div className="prose dark:prose-invert max-w-none text-sm p-4 bg-background border border-foreground/10 rounded-xl" dangerouslySetInnerHTML={{ __html: title || '<p className="text-muted-foreground italic">No banner title provided.</p>' }} />
+          )}
         </div>
 
         <div>
@@ -4635,7 +4632,7 @@ function OrganizerContactTab() {
           </div>
           <div>
             <label className="text-xs font-bold uppercase tracking-wider text-muted-foreground mb-1 block">Phone Number</label>
-            <input value={form.phone} onChange={e => setForm(p => ({ ...p, phone: e.target.value }))} placeholder="+1 (555) 000-0000" className="w-full px-3 py-2 bg-background border border-foreground/10 rounded-lg text-sm" />
+            <input value={form.phone} onChange={e => setForm(p => ({ ...p, phone: e.target.value.replace(/[^0-9+\-\s()]/g, '') }))} placeholder="+1 (555) 000-0000" className="w-full px-3 py-2 bg-background border border-foreground/10 rounded-lg text-sm" />
           </div>
           <div>
             <label className="text-xs font-bold uppercase tracking-wider text-muted-foreground mb-1 block">Country</label>

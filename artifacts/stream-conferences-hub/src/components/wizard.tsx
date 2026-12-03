@@ -740,7 +740,7 @@ export function Wizard() {
               <input
                 type="text"
                 value={store.wizardOrg().phone}
-                onChange={(e) => store.setWizardOrg({ ...store.wizardOrg(), phone: e.target.value })}
+                onChange={(e) => store.setWizardOrg({ ...store.wizardOrg(), phone: e.target.value.replace(/[^0-9+\-\s()]/g, '') })}
                 placeholder="e.g. +1 555 010 0200"
                 className="w-full px-6 py-4 bg-muted/20 border border-foreground/10 rounded-2xl text-base text-foreground placeholder:text-muted-foreground/60 focus:outline-none focus:border-secondary focus:ring-4 focus:ring-secondary/10 transition duration-200"
               />
