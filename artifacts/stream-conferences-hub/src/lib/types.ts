@@ -76,6 +76,7 @@ export type EventPageTab =
   | 'cohorts'
   | 'live-chat'
   | 'seo-config'
+  | 'page-meta'
   | 'abstract-template';
 
 export interface Track {
@@ -299,6 +300,7 @@ export interface Conference {
   metaTitle?: string;
   metaDescription?: string;
   pageMetaTitles?: Record<string, string>;
+  pageMeta?: Record<string, { title?: string; description?: string; keywords?: string }>;
   socialLinks?: {
     facebook?: string;
     twitter?: string;

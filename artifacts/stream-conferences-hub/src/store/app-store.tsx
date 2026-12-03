@@ -708,7 +708,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
   const eventPageTab: EventPageTab =
     (['dashboard', 'details', 'scientific-program', 'color-theme', 'fees', 'participants', 'payments', 'abstracts', 'enquiries', 'brochures',
       'speakers', 'tracks', 'program', 'banners', 'welcome-banner', 'faqs', 'partners', 'sponsors', 'media-partners',
-      'guidelines', 'organizer-contact', 'organizing-committee', 'venue-details', 'cohorts', 'live-chat', 'seo-config', 'abstract-template'] as const).find(
+      'guidelines', 'organizer-contact', 'organizing-committee', 'venue-details', 'cohorts', 'live-chat', 'seo-config', 'page-meta', 'abstract-template'] as const).find(
       (t) => location.includes(`/${t}`),
     ) || 'details';
   const eventPageType: EventType | null = location.startsWith('/conference/')
@@ -760,6 +760,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
             metaTitle: '',
             metaDescription: '',
             pageMetaTitles: {},
+            pageMeta: {},
           } as any as Conference)
         : (currentEvent && currentEvent._id === eventPageId
             ? currentEvent
@@ -831,6 +832,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
         metaTitle: activeCohort.content?.metaTitle || '',
         metaDescription: activeCohort.content?.metaDescription || '',
         pageMetaTitles: activeCohort.content?.pageMetaTitles || {},
+        pageMeta: activeCohort.content?.pageMeta || {},
         globalAddons: Array.isArray(activeCohort.content?.globalAddons) ? activeCohort.content.globalAddons : [],
         globalAddonTitle: activeCohort.content?.globalAddonTitle || '',
         accommodationFees: Array.isArray(activeCohort.content?.accommodationFees) ? activeCohort.content.accommodationFees : [],

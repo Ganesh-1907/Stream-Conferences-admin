@@ -69,6 +69,7 @@ const SUBTAB_GROUPS: SubtabGroup[] = [
       { tab: 'organizer-contact', label: 'Organizer Contact & Socials', icon: Phone },
       { tab: 'organizing-committee', label: 'Organizing Committee', icon: Users2 },
       { tab: 'seo-config', label: 'SEO Configuration', icon: Search, mentorHidden: true },
+      { tab: 'page-meta', label: 'Page Meta Titles', icon: FileText },
     ],
   },
   {
@@ -233,6 +234,7 @@ export function EventPage() {
             {store.eventPageTab === 'organizing-committee' && <OrganizingCommitteeTab />}
             {store.eventPageTab === 'venue-details' && <VenueDetailsTab />}
             {store.eventPageTab === 'seo-config' && <SeoConfigTab />}
+            {store.eventPageTab === 'page-meta' && <PageMetaTab />}
             {store.eventPageTab === 'live-chat' && <LiveChatTab conferenceId={eventPage?._id} conferenceTitle={eventPage?.title} eventId={eventPage?.eventId} />}
           </main>
         </div>
@@ -537,6 +539,7 @@ export function EventPage() {
         {store.eventPageTab === 'venue-details' && <VenueDetailsTab />}
         {store.eventPageTab === 'cohorts' && <CohortsTab />}
         {store.eventPageTab === 'seo-config' && <SeoConfigTab />}
+        {store.eventPageTab === 'page-meta' && <PageMetaTab />}
         {store.eventPageTab === 'live-chat' && <LiveChatTab conferenceId={eventPage?._id} conferenceTitle={eventPage?.title} eventId={eventPage?.eventId} />}
       </main>
     </div>
@@ -2985,30 +2988,24 @@ function WelcomeBannerTab() {
   );
 }
 
-const PAGE_META_TITLE_FIELDS: { key: string; label: string }[] = [
-  { key: 'homePage', label: 'Home Page' },
-  { key: 'abstractSubmission', label: 'Abstract Submission' },
-  { key: 'callForAbstract', label: 'Call For Abstract' },
-  { key: 'venueHospitality', label: 'Venue Hospitality' },
-  { key: 'helpDesk', label: 'Help Desk' },
-  { key: 'aboutUs', label: 'About us' },
-  { key: 'conferenceBrochure', label: 'Conference Brochure' },
-  { key: 'scientificProgram', label: 'Scientific Program' },
-  { key: 'posterAward', label: 'Poster Award' },
-  { key: 'registration', label: 'Registration' },
-  { key: 'sponsors', label: 'Sponsors' },
-  { key: 'venue', label: 'Venue' },
-  { key: 'faq', label: 'FAQ' },
-  { key: 'termsAndConditions', label: 'Terms and Conditions' },
-  { key: 'privacyPolicy', label: 'Privacy Policy' },
-  { key: 'posters', label: 'Posters' },
-  { key: 'organizingCommittee', label: 'Organizing Committee' },
-  { key: 'exhibition', label: 'Exhibition' },
-  { key: 'renownedSpeakers', label: 'Renowned Speakers' },
-  { key: 'speakerGuidelines', label: 'Speaker Guidelines' },
-  { key: 'cancellationPolicy', label: 'Cancellation Policy' },
-  { key: 'mediaPartners', label: 'Media Partners' },
-  { key: 'collaborators', label: 'Collaborators' },
+const PAGE_META_FIELDS: { key: string; label: string }[] = [
+  { key: '/', label: 'Home Page' },
+  { key: '/about', label: 'About Us' },
+  { key: '/speakers', label: 'Speakers' },
+  { key: '/sponsors', label: 'Sponsors & Exhibitors' },
+  { key: '/media-partners', label: 'Media Partners' },
+  { key: '/resources', label: 'Resources' },
+  { key: '/tracks', label: 'Tracks' },
+  { key: '/faq', label: 'FAQ' },
+  { key: '/guidelines', label: 'Guidelines' },
+  { key: '/venue', label: 'Venue' },
+  { key: '/contact', label: 'Contact' },
+  { key: '/terms', label: 'Terms & Conditions' },
+  { key: '/register', label: 'Registration' },
+  { key: '/submit-abstract', label: 'Abstract Submission' },
+  { key: '/brochure', label: 'Conference Brochure' },
+  { key: '/organizing-committee', label: 'Organizing Committee' },
+  { key: '/thank-you', label: 'Thank You' },
 ];
 
 function SeoConfigTab() {
@@ -3028,7 +3025,6 @@ function SeoConfigTab() {
   const [mcCode, setMcCode] = useState((eventPage as any)?.mcCode || '');
   const [metaTitle, setMetaTitle] = useState((eventPage as any)?.metaTitle || '');
   const [metaDescription, setMetaDescription] = useState((eventPage as any)?.metaDescription || '');
-  const [pageMetaTitles, setPageMetaTitles] = useState<Record<string, string>>((eventPage as any)?.pageMetaTitles || {});
   const [savingSeo, setSavingSeo] = useState(false);
   const [savedSuccess, setSavedSuccess] = useState(false);
 
@@ -3038,7 +3034,6 @@ function SeoConfigTab() {
     setMcCode((eventPage as any)?.mcCode || '');
     setMetaTitle((eventPage as any)?.metaTitle || '');
     setMetaDescription((eventPage as any)?.metaDescription || '');
-    setPageMetaTitles((eventPage as any)?.pageMetaTitles || {});
   }, [eventPage]);
 
   const handleSaveSeo = async () => {
@@ -3049,7 +3044,6 @@ function SeoConfigTab() {
       mcCode,
       metaTitle,
       metaDescription,
-      pageMetaTitles,
     });
     setSavingSeo(false);
     setSavedSuccess(true);
@@ -3140,28 +3134,128 @@ function SeoConfigTab() {
           />
         </div>
       </div>
+    </div>
+  );
+}
 
-      {/* Page Meta Titles */}
-      <div className="bg-muted/20 border border-foreground/10 rounded-2xl p-6 shadow-xs">
-        <div className="mb-4">
-          <h4 className="text-sm font-bold tracking-tight">Page Meta Titles</h4>
-          <p className="text-xs text-muted-foreground mt-0.5">Set a custom browser-tab title for each page on the conference website. Leave a field blank to use the page's default title.</p>
+function PageMetaTab() {
+  const { eventPage, updateEventFields, eventPageMode } = useAppStore();
+  const isEditMode = eventPageMode === 'edit';
+
+  const [pageMeta, setPageMeta] = useState<Record<string, { title?: string; description?: string; keywords?: string }>>((eventPage as any)?.pageMeta || {});
+  const [saving, setSaving] = useState(false);
+  const [savedSuccess, setSavedSuccess] = useState(false);
+
+  useEffect(() => {
+    setPageMeta((eventPage as any)?.pageMeta || {});
+  }, [eventPage]);
+
+  const handleSave = async () => {
+    setSaving(true);
+    await updateEventFields({ pageMeta });
+    setSaving(false);
+    setSavedSuccess(true);
+    setTimeout(() => setSavedSuccess(false), 3000);
+  };
+
+  const updateField = (key: string, field: 'title' | 'description' | 'keywords', value: string) => {
+    setPageMeta((prev) => ({ ...prev, [key]: { ...(prev[key] || {}), [field]: value } }));
+  };
+
+  return (
+    <div className="space-y-6">
+      <div className="flex items-center justify-between">
+        <div>
+          <h3 className="text-lg font-bold tracking-tight">Page Meta Titles</h3>
+          <p className="text-xs text-muted-foreground mt-0.5">Set a custom browser-tab title, description, and keywords for each page on the conference website. Leave a field blank to use the page's default.</p>
         </div>
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          {PAGE_META_TITLE_FIELDS.map((field) => (
-            <div key={field.key}>
-              <label className="text-xs font-bold uppercase tracking-wider text-muted-foreground mb-1 block">{field.label}</label>
-              <input
-                type="text"
-                value={pageMetaTitles[field.key] || ''}
-                onChange={(e) => setPageMetaTitles((prev) => ({ ...prev, [field.key]: e.target.value }))}
-                placeholder={field.label}
-                className="w-full px-3.5 py-2 bg-background border border-foreground/10 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/20"
-                readOnly={!isEditMode}
-              />
+        {isEditMode && (
+          <div className="flex items-center gap-3">
+            {savedSuccess && <span className="text-xs text-green-500 font-semibold flex items-center gap-1"><Check size={14} /> Saved!</span>}
+            <button
+              type="button"
+              onClick={handleSave}
+              disabled={saving}
+              className="px-4 py-2 bg-primary text-primary-foreground font-bold rounded-xl text-xs disabled:opacity-50 cursor-pointer shadow-sm hover:opacity-90 transition flex items-center gap-1.5"
+            >
+              <Save size={14} />
+              {saving ? 'Saving...' : 'Save Page Meta'}
+            </button>
+          </div>
+        )}
+      </div>
+
+      <div className="space-y-4">
+        {PAGE_META_FIELDS.map((field) => {
+          const meta = pageMeta[field.key] || {};
+          const titleLen = (meta.title || '').length;
+          const descLen = (meta.description || '').length;
+          return (
+            <div key={field.key} className="bg-muted/20 border border-foreground/10 rounded-2xl p-5 shadow-xs">
+              <div className="flex items-center justify-between mb-3">
+                <h4 className="text-sm font-bold tracking-tight">{field.label}</h4>
+                <span className="text-[11px] font-mono text-muted-foreground">{field.key}</span>
+              </div>
+              {isEditMode ? (
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                  <div>
+                    <label className="text-xs font-bold uppercase tracking-wider text-muted-foreground mb-1 flex items-center justify-between">
+                      <span>Meta Title</span>
+                      <span className={`font-mono text-[11px] ${titleLen > 60 ? 'text-red-500' : 'text-muted-foreground'}`}>{titleLen}/60</span>
+                    </label>
+                    <input
+                      type="text"
+                      maxLength={70}
+                      value={meta.title || ''}
+                      onChange={(e) => updateField(field.key, 'title', e.target.value)}
+                      placeholder="Custom browser-tab title"
+                      className="w-full px-3.5 py-2 bg-background border border-foreground/10 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/20"
+                    />
+                  </div>
+                  <div>
+                    <label className="text-xs font-bold uppercase tracking-wider text-muted-foreground mb-1 flex items-center justify-between">
+                      <span>Meta Description</span>
+                      <span className={`font-mono text-[11px] ${descLen > 160 ? 'text-red-500' : 'text-muted-foreground'}`}>{descLen}/160</span>
+                    </label>
+                    <textarea
+                      rows={2}
+                      maxLength={200}
+                      value={meta.description || ''}
+                      onChange={(e) => updateField(field.key, 'description', e.target.value)}
+                      placeholder="Short page description for search engines"
+                      className="w-full px-3.5 py-2 bg-background border border-foreground/10 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 resize-y"
+                    />
+                  </div>
+                  <div>
+                    <label className="text-xs font-bold uppercase tracking-wider text-muted-foreground mb-1 block">Meta Keywords</label>
+                    <input
+                      type="text"
+                      value={meta.keywords || ''}
+                      onChange={(e) => updateField(field.key, 'keywords', e.target.value)}
+                      placeholder="comma, separated, keywords"
+                      className="w-full px-3.5 py-2 bg-background border border-foreground/10 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/20"
+                    />
+                  </div>
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                  <div>
+                    <div className="text-xs font-bold uppercase tracking-wider text-muted-foreground mb-1">Meta Title</div>
+                    <div className="text-sm text-foreground font-medium min-h-[20px] break-words">{meta.title || <span className="text-muted-foreground/50 italic">Default title</span>}</div>
+                  </div>
+                  <div>
+                    <div className="text-xs font-bold uppercase tracking-wider text-muted-foreground mb-1">Meta Description</div>
+                    <div className="text-sm text-foreground min-h-[40px] break-words">{meta.description || <span className="text-muted-foreground/50 italic">Default description</span>}</div>
+                  </div>
+                  <div>
+                    <div className="text-xs font-bold uppercase tracking-wider text-muted-foreground mb-1">Meta Keywords</div>
+                    <div className="text-sm text-foreground min-h-[20px] break-words">{meta.keywords || <span className="text-muted-foreground/50 italic">No keywords set</span>}</div>
+                  </div>
+                </div>
+              )}
             </div>
-          ))}
-        </div>
+          );
+        })}
       </div>
     </div>
   );

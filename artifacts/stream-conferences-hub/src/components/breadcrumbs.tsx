@@ -50,6 +50,7 @@ const EVENT_TAB_LABELS: Record<string, string> = {
   'venue-details': 'Schedule & Venue',
   cohorts: 'Cohorts',
   'seo-config': 'SEO Configuration',
+  'page-meta': 'Page Meta Titles',
 };
 
 const EVENT_TYPE_LABELS: Record<string, string> = {
