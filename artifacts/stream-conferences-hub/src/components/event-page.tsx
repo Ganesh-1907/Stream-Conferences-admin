@@ -3298,9 +3298,10 @@ const BANNER_LINK_PAGES: { value: string; label: string }[] = [
 ];
 const CUSTOM_LINK = '__custom__';
 
+// A page on the event site ("/register") or a full http(s) URL; empty means the home page.
 function isValidBannerLink(v: string) {
   const t = v.trim();
-  return t === '' || /^https?:\/\/\S+$/i.test(t);
+  return t === '' || /^\/(?!\/)\S*$/.test(t) || /^https?:\/\/\S+$/i.test(t);
 }
 
 function BannerLinkPicker({ value, onChange, disabled, compact }: { value: string; onChange: (v: string) => void; disabled?: boolean; compact?: boolean }) {
@@ -3333,7 +3334,7 @@ function BannerLinkPicker({ value, onChange, disabled, compact }: { value: strin
             placeholder="https://example.com/page"
             className={base}
           />
-          {!isValidBannerLink(value) && <p className="text-[10px] text-red-500">Enter a full link starting with https://</p>}
+          {value.trim() !== '' && !/^https?:\/\/\S+$/i.test(value.trim()) && <p className="text-[10px] text-red-500">Enter a full link starting with https://</p>}
         </>
       )}
     </div>
