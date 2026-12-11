@@ -266,13 +266,17 @@ function ActionDropdown({
             </DropdownMenuSub>
           </>
         )}
-        <DropdownMenuSeparator className="border-t border-foreground/5 my-1" />
-        <DropdownMenuItem
-          onClick={onDelete}
-          className="w-full text-left px-4 py-2.5 text-[13px] hover:bg-red-500/10 text-red-500 hover:text-red-600 transition duration-150 font-bold cursor-pointer rounded-lg focus:text-red-600 focus:bg-red-500/10"
-        >
-          Delete
-        </DropdownMenuItem>
+        {!isMentor && (
+          <>
+            <DropdownMenuSeparator className="border-t border-foreground/5 my-1" />
+            <DropdownMenuItem
+              onClick={onDelete}
+              className="w-full text-left px-4 py-2.5 text-[13px] hover:bg-red-500/10 text-red-500 hover:text-red-600 transition duration-150 font-bold cursor-pointer rounded-lg focus:text-red-600 focus:bg-red-500/10"
+            >
+              Delete
+            </DropdownMenuItem>
+          </>
+        )}
       </DropdownMenuContent>
     </DropdownMenu>
   );
