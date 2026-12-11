@@ -1,5 +1,5 @@
 import { FormEvent, ReactNode, useEffect, useState } from 'react';
-import { Eye, EyeOff, Mail, Phone, ShieldAlert, User as UserIcon } from 'lucide-react';
+import { Eye, EyeOff, Mail, Pencil, Phone, ShieldAlert, User as UserIcon } from 'lucide-react';
 import { API_BASE } from '@/lib/constants';
 import { useAppStore } from '@/store/app-store';
 
@@ -73,6 +73,12 @@ export function MyProfileTab() {
   const [confirmPassword, setConfirmPassword] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [editing, setEditing] = useState(false);
+  const [editName, setEditName] = useState('');
+  const [editPhone, setEditPhone] = useState('');
+  const [saving, setSaving] = useState(false);
+  const [profileError, setProfileError] = useState('');
+  const [profileSaved, setProfileSaved] = useState(false);
 
   const username = user?.username;
   const role = user?.role;
@@ -102,6 +108,43 @@ export function MyProfileTab() {
   const name = profile?.name || user.username;
   const email = profile?.email || user.email || '';
   const phone = profile?.phone || '';
+
+  const startEdit = () => {
+    setEditName(name);
+    setEditPhone(phone);
+    setProfileError('');
+    setProfileSaved(false);
+    setEditing(true);
+  };
+
+  const handleSaveProfile = async (e: FormEvent) => {
+    e.preventDefault();
+    setProfileError('');
+    if (!editName.trim()) {
+      setProfileError('Name is required');
+      return;
+    }
+    setSaving(true);
+    try {
+      const res = await fetch(`${API_BASE}/auth/me`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json', 'x-user-role': user.role, 'x-user-name': user.username },
+        body: JSON.stringify({ name: editName.trim(), phone: editPhone.trim() }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setProfileError(data.error || 'Failed to update profile');
+        return;
+      }
+      setProfile({ email, name: data.name, phone: data.phone || '' });
+      setEditing(false);
+      setProfileSaved(true);
+    } catch {
+      setProfileError('Could not reach the server. Please try again.');
+    } finally {
+      setSaving(false);
+    }
+  };
 
   const handleChange = async (e: FormEvent) => {
     e.preventDefault();
@@ -139,12 +182,79 @@ export function MyProfileTab() {
     <div className="max-w-2xl mx-auto space-y-6">
       <h1 className="text-2xl font-bold tracking-tight">My Profile</h1>
 
-      <section className="p-6 bg-card border border-foreground/10 rounded-xl">
-        <dl className="space-y-4">
-          <InfoRow icon={<UserIcon size={16} />} label="Name" value={name} />
-          <InfoRow icon={<Mail size={16} />} label="Email" value={email} />
-          <InfoRow icon={<Phone size={16} />} label="Mobile" value={phone} />
-        </dl>
+      <section className="p-6 bg-card border border-foreground/10 rounded-xl space-y-4">
+        {profileSaved && !editing && (
+          <div className="p-3 bg-green-500/10 border border-green-500/30 text-green-600 text-xs rounded-lg font-medium">
+            Profile updated successfully.
+          </div>
+        )}
+        {editing ? (
+          <form onSubmit={handleSaveProfile} className="space-y-4">
+            {profileError && (
+              <div className="p-3 bg-red-500/10 border border-red-500/30 text-red-500 text-xs rounded-lg font-medium flex items-center gap-2">
+                <ShieldAlert size={14} className="shrink-0" />
+                <span>{profileError}</span>
+              </div>
+            )}
+            <label className="block">
+              <span className={labelClass}>Name</span>
+              <input
+                type="text"
+                value={editName}
+                onChange={(e) => setEditName(e.target.value)}
+                maxLength={100}
+                className={inputClass}
+              />
+            </label>
+            <label className="block">
+              <span className={labelClass}>Email (cannot be changed)</span>
+              <input type="email" value={email} readOnly disabled className={`${inputClass} opacity-60 cursor-not-allowed`} />
+            </label>
+            <label className="block">
+              <span className={labelClass}>Mobile</span>
+              <input
+                type="tel"
+                value={editPhone}
+                onChange={(e) => setEditPhone(e.target.value.replace(/[^0-9+\s()-]/g, ''))}
+                maxLength={20}
+                placeholder="+91 98765 43210"
+                className={inputClass}
+              />
+            </label>
+            <div className="flex gap-2">
+              <button
+                type="submit"
+                disabled={saving}
+                className="px-4 py-2 bg-secondary hover:bg-secondary/90 text-secondary-foreground font-semibold rounded-lg text-sm transition disabled:opacity-60"
+              >
+                {saving ? 'Saving...' : 'Save Changes'}
+              </button>
+              <button
+                type="button"
+                onClick={() => setEditing(false)}
+                disabled={saving}
+                className="px-4 py-2 border border-foreground/10 hover:bg-muted/30 font-semibold rounded-lg text-sm transition"
+              >
+                Cancel
+              </button>
+            </div>
+          </form>
+        ) : (
+          <>
+            <dl className="space-y-4">
+              <InfoRow icon={<UserIcon size={16} />} label="Name" value={name} />
+              <InfoRow icon={<Mail size={16} />} label="Email" value={email} />
+              <InfoRow icon={<Phone size={16} />} label="Mobile" value={phone} />
+            </dl>
+            <button
+              type="button"
+              onClick={startEdit}
+              className="inline-flex items-center gap-2 px-4 py-2 border border-foreground/10 hover:bg-muted/30 font-semibold rounded-lg text-sm transition"
+            >
+              <Pencil size={14} /> Edit Profile
+            </button>
+          </>
+        )}
       </section>
 
       <section className="p-6 bg-card border border-foreground/10 rounded-xl space-y-4">
