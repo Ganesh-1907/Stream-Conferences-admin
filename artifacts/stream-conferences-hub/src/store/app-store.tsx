@@ -528,7 +528,10 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
 
   // Cache: track when each tab's data was last fetched (skip re-fetch within 30s)
   const lastFetched = useRef<Record<string, number>>({});
-  const CACHE_TTL = 30_000;
+  // Bumped whenever the logged-in person changes, so late answers meant for the previous person are dropped.
+  const sessionEpoch = useRef(0);
+  // How long a tab's data counts as fresh when you flip between tabs. Kept short so lists never look stale.
+  const CACHE_TTL = 10_000;
 
   // Global Modal Dialog state
   const [modalState, setModalState] = useState<ModalState>({
@@ -1128,9 +1131,11 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
     };
     const isAdmin = user.role === 'admin';
 
+    const epoch = sessionEpoch.current;
     const fetchInto = async (url: string, setter: (d: any) => void) => {
-      const res = await fetch(url, { headers });
-      if (res.ok) setter(await res.json());
+      const res = await fetch(url, { headers, cache: 'no-store' });
+      // Ignore answers that arrive after logout / a different person logging in.
+      if (res.ok && epoch === sessionEpoch.current) setter(await res.json());
     };
 
     try {
@@ -1181,7 +1186,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
         default:
           break;
       }
-      lastFetched.current[cacheKey] = Date.now();
+      if (epoch === sessionEpoch.current) lastFetched.current[cacheKey] = Date.now();
     } catch (e) {
       console.error('Failed to load data from backend API server', e);
     } finally {
@@ -1192,8 +1197,9 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
   // Reloads current tab data. If on an event page, also refreshes that event.
   const refreshData = async () => {
     if (!user) return;
-    // Invalidate cache for current tab so it re-fetches
-    lastFetched.current[`tab:${activeTab}`] = 0;
+    // Invalidate the cache for EVERY tab (a change in one place can affect other tabs' lists),
+    // then re-fetch the tab being viewed.
+    lastFetched.current = {};
     await loadTabData(activeTab);
     // If on an event page, invalidate and re-fetch the single event
     if (isEventPage && eventPageId && eventPageType) {
@@ -1233,6 +1239,8 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
   };
 
   const refreshEventCohortState = async () => {
+    // Cohort changes show up in other lists too (e.g. the Conferences tab), so drop all cached tabs.
+    lastFetched.current = {};
     if (!isEventPage || !eventPageId || !eventPageType || !user) return;
     const endpoint = 'conferences';
     try {
@@ -1666,10 +1674,50 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user]);
 
+  // Whenever the logged-in person changes (logout, login as someone else, session expiry), throw away
+  // everything that was loaded for the previous person and forget the fetch cache. Without this, a
+  // mentor logging in right after an admin kept seeing the admin's lists until a hard refresh.
+  // Declared before the data-loading effect below so the reset always runs first.
+  useEffect(() => {
+    sessionEpoch.current += 1;
+    lastFetched.current = {};
+    setDashboardStats(null);
+    setConferences([]); setBlogs([]); setRegistrations([]); setAbstracts([]); setContacts([]); setOrders([]);
+    setMediaPartners([]); setCollaborators([]); setExhibitors([]); setVenues([]); setGalleryItems([]);
+    setMainBrochure(null); setAbstractTemplate(null); setMentors([]);
+    setEventDashboard(null); setEventParticipants([]); setEventPayments([]);
+    setEventAbstracts([]); setEventEnquiries([]); setEventBrochureLeads([]); setEventCohorts([]);
+    setChatSessions([]); setActiveChatId(null); setActiveChatMessages([]);
+    setCurrentEvent(null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user?.username, user?.role]);
+
   useEffect(() => {
     if (user && !isEventPage) loadTabData(activeTab);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user, activeTab]);
+
+  // Admin windows stay open for hours. When you come back to the window, quietly reload the list you
+  // are looking at so it never shows old data. Event pages are skipped so an open edit form is never
+  // overwritten underneath you.
+  useEffect(() => {
+    if (!user || isEventPage) return;
+    let lastRefresh = Date.now();
+    const onVisible = () => {
+      if (document.visibilityState !== 'visible') return;
+      if (Date.now() - lastRefresh < 60_000) return;
+      lastRefresh = Date.now();
+      lastFetched.current = {};
+      loadTabData(activeTab);
+    };
+    document.addEventListener('visibilitychange', onVisible);
+    window.addEventListener('focus', onVisible);
+    return () => {
+      document.removeEventListener('visibilitychange', onVisible);
+      window.removeEventListener('focus', onVisible);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user, isEventPage, activeTab]);
 
   useEffect(() => {
     loadEventTabData();
@@ -2773,8 +2821,10 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
   };
 
   const loadGalleryItems = async () => {
+    // Other tabs that show the gallery (e.g. User Website) must not serve their cached copy after a change.
+    lastFetched.current = {};
     try {
-      const res = await fetch(`${API_BASE}/gallery`);
+      const res = await fetch(`${API_BASE}/gallery`, { cache: 'no-store' });
       if (res.ok) {
         setGalleryItems(await res.json());
       }
