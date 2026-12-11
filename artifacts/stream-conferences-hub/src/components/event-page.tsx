@@ -1,7 +1,7 @@
 import { AbstractTemplateTab } from '@/components/tabs/abstract-template-tab';
 import { LiveChatTab } from '@/components/tabs/live-chat-tab';
 import { useAppStore } from '@/store/app-store';
-import { registerLinkFor, subdomainUrlFor, mediaUrl, cohortSiteUrlFor, stringToDate, dateToString, compressImage, formatTime12h, formatConferenceSchedule } from '@/lib/utils';
+import { registerLinkFor, subdomainUrlFor, mediaUrl, withDownloadName, cohortSiteUrlFor, stringToDate, dateToString, compressImage, formatTime12h, formatConferenceSchedule } from '@/lib/utils';
 import { EventPageTab, Speaker, ProgramDay, FAQ, EventPartner, VenueDetails, CityAttractionItem, ImportantDateItem, CourseCohort, Conference, EventType, FeeEntry, FeeGroup, DeadlineTier, FeeCategory, FeeSubItem, AccommodationFeeItem, GlobalAddonGroup, Contact } from '@/lib/types';
 import { API_BASE } from '@/lib/constants';
 import { PaginationBar } from '@/components/ui/pagination-bar';
@@ -880,9 +880,9 @@ function DetailsTab() {
           <div className="bg-muted/10 border border-foreground/10 rounded-2xl p-6">
             <h4 className="text-xs font-bold uppercase tracking-wider text-muted-foreground mb-2">Brochure</h4>
             {(eventPage as any).brochureUrl ? (
-              <a href={mediaUrl((eventPage as any).brochureUrl)} target="_blank" rel="noopener noreferrer"
+              <a href={withDownloadName(mediaUrl((eventPage as any).brochureUrl), eventPage as any, 'brochure')} target="_blank" rel="noopener noreferrer" download
                 className="inline-flex items-center gap-2 text-sm text-primary hover:underline font-semibold cursor-pointer">
-                <Download size={14} /> View Brochure
+                <Download size={14} /> Download Brochure
               </a>
             ) : (
               <p className="text-sm text-muted-foreground italic">No brochure uploaded.</p>
@@ -1126,7 +1126,7 @@ function ScientificProgramTab() {
                 <p className="text-xs text-muted-foreground font-mono">{url.split('/').pop() || 'scientific-program.pdf'}</p>
               </div>
             </div>
-            <a href={mediaUrl(url)} target="_blank" rel="noopener noreferrer" download
+            <a href={withDownloadName(mediaUrl(url), eventPage as any, 'scientificprogram')} target="_blank" rel="noopener noreferrer" download
               className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-primary text-primary-foreground text-xs font-bold hover:opacity-90 transition shadow-xs">
               <Download size={15} /> Download Document
             </a>

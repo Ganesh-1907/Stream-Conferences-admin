@@ -10,6 +10,28 @@ export function cn(...inputs: ClassValue[]) {
 export const mediaUrl = (u: string): string =>
   !u ? '' : u.startsWith('http') ? u : `${SERVER_ORIGIN}${u}`;
 
+// Adds ?name=<short-name>-<kind> to a stored-file URL so the backend serves it
+// with Content-Disposition, and the browser saves it under a readable name
+// (e.g. "icmlhs-scientificprogram.pdf") instead of the random storage key.
+// URLs not served by our file routes are returned unchanged.
+export const withDownloadName = (
+  url: string,
+  event: { shortTitle?: string; subdomain?: string },
+  kind: 'brochure' | 'scientificprogram',
+): string => {
+  if (!url) return url;
+  const slug = (v?: string) =>
+    String(v || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60);
+  try {
+    const parsed = new URL(url, window.location.origin);
+    if (!/\/(api\/files|uploads)\/[^/]+$/.test(parsed.pathname)) return url;
+    parsed.searchParams.set('name', `${slug(event.shortTitle) || slug(event.subdomain) || 'event'}-${kind}`);
+    return parsed.toString();
+  } catch {
+    return url;
+  }
+};
+
 // Compress an image file client-side so it stays under `maxSizeBytes` (default 2MB).
 // Non-image files are returned unchanged. Uses Canvas to downscale + re-encode.
 export const compressImage = async (
