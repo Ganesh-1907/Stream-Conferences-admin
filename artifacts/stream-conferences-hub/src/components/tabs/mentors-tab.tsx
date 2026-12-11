@@ -64,7 +64,7 @@ export function MentorsTab() {
     setFirstName(fName);
     setLastName(lName);
     setEmail(m.email || m.username || '');
-    setPassword(m.password || '');
+    setPassword('');
     setTitle(m.title || '');
     setIsActive(m.isActive !== false);
     setMessage('');
@@ -273,18 +273,7 @@ export function MentorsTab() {
                 </td>
                 <td className="p-4 text-xs text-foreground font-medium">{m.email || m.username}</td>
                 <td className="p-4">
-                  <div className="flex items-center gap-1.5">
-                    <span className="text-xs text-foreground font-mono bg-muted/50 px-2 py-1 rounded border border-foreground/5">{m.password || '—'}</span>
-                    {m.password && (
-                      <button
-                        onClick={() => handleCopy(m.password!, `pw-${m._id}`)}
-                        className="p-1 rounded hover:bg-foreground/5 text-muted-foreground hover:text-foreground transition cursor-pointer"
-                        title="Copy password"
-                      >
-                        {copiedField === `pw-${m._id}` ? <Check size={13} className="text-green-500" /> : <Copy size={13} />}
-                      </button>
-                    )}
-                  </div>
+                  <span className="text-xs text-muted-foreground font-mono tracking-widest" title="Passwords are hidden for security. Use Edit to set a new one.">••••••••</span>
                 </td>
                 <td className="p-4 text-xs text-foreground font-medium">{m.title || 'Not set'}</td>
                 <td className="p-4">
@@ -444,10 +433,11 @@ export function MentorsTab() {
                     <KeyRound size={12} /> Password
                   </label>
                   <input
-                    type="text"
+                    type="password"
+                    autoComplete="new-password"
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
-                    placeholder="Enter password"
+                    placeholder="Leave blank to keep the current password"
                     className="w-full px-3.5 py-2 bg-muted/20 border border-foreground/10 rounded-lg text-sm font-mono focus:outline-none focus:border-secondary transition text-foreground"
                   />
                 </div>
