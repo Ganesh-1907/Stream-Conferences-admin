@@ -2988,31 +2988,35 @@ function WelcomeBannerTab() {
   );
 }
 
+// Only pages that actually exist on the conference microsite.
 const PAGE_META_FIELDS: { key: string; label: string }[] = [
   { key: 'homePage', label: 'Home Page' },
+  { key: 'aboutUs', label: 'About Us' },
   { key: 'abstractSubmission', label: 'Abstract Submission' },
-  { key: 'callForAbstract', label: 'Call For Abstract' },
-  { key: 'venueHospitality', label: 'Venue Hospitality' },
-  { key: 'helpDesk', label: 'Help Desk' },
-  { key: 'aboutUs', label: 'About us' },
-  { key: 'conferenceBrochure', label: 'Conference Brochure' },
-  { key: 'scientificProgram', label: 'Scientific Program' },
-  { key: 'posterAward', label: 'Poster Award' },
   { key: 'registration', label: 'Registration' },
-  { key: 'sponsors', label: 'Sponsors' },
+  { key: 'conferenceBrochure', label: 'Conference Brochure' },
+  { key: 'renownedSpeakers', label: 'Speakers' },
+  { key: 'tracks', label: 'Tracks' },
+  { key: 'organizingCommittee', label: 'Organizing Committee' },
+  { key: 'sponsors', label: 'Sponsors & Exhibitors' },
+  { key: 'mediaPartners', label: 'Media Partners' },
   { key: 'venue', label: 'Venue' },
+  { key: 'speakerGuidelines', label: 'Guidelines' },
   { key: 'faq', label: 'FAQ' },
   { key: 'termsAndConditions', label: 'Terms and Conditions' },
-  { key: 'privacyPolicy', label: 'Privacy Policy' },
-  { key: 'posters', label: 'Posters' },
-  { key: 'organizingCommittee', label: 'Organizing Committee' },
-  { key: 'exhibition', label: 'Exhibition' },
-  { key: 'renownedSpeakers', label: 'Renowned Speakers' },
-  { key: 'speakerGuidelines', label: 'Speaker Guidelines' },
-  { key: 'cancellationPolicy', label: 'Cancellation Policy' },
-  { key: 'mediaPartners', label: 'Media Partners' },
-  { key: 'collaborators', label: 'Collaborators' },
+  { key: 'helpDesk', label: 'Contact / Help Desk' },
 ];
+
+// Keep only known pages; carry over the old "Scientific Program" entry (it was used for /tracks).
+function normalizePageMeta(raw: Record<string, any> | undefined) {
+  const src = raw || {};
+  const out: Record<string, { title?: string; description?: string; keywords?: string }> = {};
+  for (const f of PAGE_META_FIELDS) {
+    const v = src[f.key] ?? (f.key === 'tracks' ? src.scientificProgram : undefined);
+    if (v) out[f.key] = v;
+  }
+  return out;
+}
 
 function SeoConfigTab() {
   const { eventPage, updateEventFields, eventPageMode, user } = useAppStore();
@@ -3148,13 +3152,13 @@ function PageMetaTab() {
   const { eventPage, updateEventFields, eventPageMode } = useAppStore();
   const isEditMode = eventPageMode === 'edit';
 
-  const [pageMeta, setPageMeta] = useState<Record<string, { title?: string; description?: string; keywords?: string }>>((eventPage as any)?.pageMeta || {});
+  const [pageMeta, setPageMeta] = useState<Record<string, { title?: string; description?: string; keywords?: string }>>(normalizePageMeta((eventPage as any)?.pageMeta));
   const [saving, setSaving] = useState(false);
   const [savedSuccess, setSavedSuccess] = useState(false);
   const [saveError, setSaveError] = useState(false);
 
   useEffect(() => {
-    setPageMeta((eventPage as any)?.pageMeta || {});
+    setPageMeta(normalizePageMeta((eventPage as any)?.pageMeta));
   }, [eventPage]);
 
   const hasInvalid = Object.values(pageMeta).some((m) => (m?.title || '').length > 60 || (m?.description || '').length > 160);
@@ -3277,24 +3281,89 @@ function PageMetaTab() {
 }
 
 // ============ BANNERS TAB ============
+// Where a banner goes when visitors click it. Pages on the event site are stored as a path ("/register")
+// so the link keeps working whatever the event's subdomain is; anything else is a full https:// URL.
+const BANNER_LINK_PAGES: { value: string; label: string }[] = [
+  { value: '', label: 'Home page (default)' },
+  { value: '/register', label: 'Register' },
+  { value: '/submit-abstract', label: 'Submit Abstract' },
+  { value: '/brochure', label: 'Brochure' },
+  { value: '/speakers', label: 'Speakers' },
+  { value: '/tracks', label: 'Tracks' },
+  { value: '/sponsors', label: 'Sponsors & Exhibitors' },
+  { value: '/venue', label: 'Venue' },
+  { value: '/organizing-committee', label: 'Organizing Committee' },
+  { value: '/faq', label: 'FAQ' },
+  { value: '/contact', label: 'Contact' },
+];
+const CUSTOM_LINK = '__custom__';
+
+function isValidBannerLink(v: string) {
+  const t = v.trim();
+  return t === '' || /^https?:\/\/\S+$/i.test(t);
+}
+
+function BannerLinkPicker({ value, onChange, disabled, compact }: { value: string; onChange: (v: string) => void; disabled?: boolean; compact?: boolean }) {
+  const isPage = BANNER_LINK_PAGES.some((p) => p.value === value);
+  const [custom, setCustom] = useState(!isPage);
+  useEffect(() => { if (value) setCustom(!BANNER_LINK_PAGES.some((p) => p.value === value)); }, [value]);
+  const selectValue = custom ? CUSTOM_LINK : value;
+  const base = `w-full px-3 ${compact ? 'py-1.5' : 'py-2'} bg-muted/20 border border-foreground/10 rounded-lg text-xs focus:outline-none focus:border-secondary disabled:opacity-60`;
+  return (
+    <div className="space-y-1.5">
+      <select
+        value={selectValue}
+        disabled={disabled}
+        onChange={(e) => {
+          if (e.target.value === CUSTOM_LINK) { setCustom(true); onChange(''); }
+          else { setCustom(false); onChange(e.target.value); }
+        }}
+        className={base}
+      >
+        {BANNER_LINK_PAGES.map((p) => <option key={p.value || 'home'} value={p.value}>{p.label}</option>)}
+        <option value={CUSTOM_LINK}>Custom URL…</option>
+      </select>
+      {custom && (
+        <>
+          <input
+            type="url"
+            value={value}
+            disabled={disabled}
+            onChange={(e) => onChange(e.target.value)}
+            placeholder="https://example.com/page"
+            className={base}
+          />
+          {!isValidBannerLink(value) && <p className="text-[10px] text-red-500">Enter a full link starting with https://</p>}
+        </>
+      )}
+    </div>
+  );
+}
 function BannersTab() {
-  const { eventPage, eventPageType, uploadHeaderBannerForEvent, removeHeaderBannerForEvent, eventPageMode, openImagePreview } = useAppStore();
+  const { eventPage, eventPageType, uploadHeaderBannerForEvent, removeHeaderBannerForEvent, setHeaderBannerLink, eventPageMode, openImagePreview } = useAppStore();
   const isEditMode = eventPageMode === 'edit';
   const [uploading, setUploading] = useState(false);
   const banners: string[] = (eventPage as any)?.headerBanners || [];
+  const bannerLinks: string[] = (eventPage as any)?.headerBannerLinks || [];
+  const [newLink, setNewLink] = useState('');
+  const [draftLinks, setDraftLinks] = useState<Record<number, string>>({});
+  const [savingLink, setSavingLink] = useState<number | null>(null);
 
   const handleUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file || !eventPage || !eventPageType) return;
+    if (!isValidBannerLink(newLink)) { alert('Enter a full banner link starting with https://'); e.target.value = ''; return; }
     setUploading(true);
-    await uploadHeaderBannerForEvent(eventPage._id, eventPageType, file);
+    await uploadHeaderBannerForEvent(eventPage._id, eventPageType, file, newLink);
     setUploading(false);
+    setNewLink('');
     e.target.value = '';
   };
 
   const handleRemove = async (index: number) => {
     if (!eventPage || !eventPageType) return;
     await removeHeaderBannerForEvent(eventPage._id, eventPageType, index);
+    setDraftLinks({});
   };
 
   return (
@@ -3305,10 +3374,16 @@ function BannersTab() {
           <p className="text-sm text-muted-foreground mt-1">Images that rotate in the banner carousel on the event homepage.</p>
         </div>
         {isEditMode && (
-          <label className="px-4 py-2 bg-primary text-primary-foreground rounded-lg text-xs font-semibold cursor-pointer hover:opacity-90 disabled:opacity-50">
-            {uploading ? 'Uploading...' : 'Add Banner'}
-            <input type="file" accept="image/*" className="hidden" onChange={handleUpload} disabled={uploading} />
-          </label>
+          <div className="flex items-end gap-3">
+            <div className="w-56">
+              <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground mb-1">When clicked, open</p>
+              <BannerLinkPicker value={newLink} onChange={setNewLink} disabled={uploading} compact />
+            </div>
+            <label className="px-4 py-2 bg-primary text-primary-foreground rounded-lg text-xs font-semibold cursor-pointer hover:opacity-90 disabled:opacity-50">
+              {uploading ? 'Uploading...' : 'Add Banner'}
+              <input type="file" accept="image/*" className="hidden" onChange={handleUpload} disabled={uploading} />
+            </label>
+          </div>
         )}
       </div>
 
@@ -3337,6 +3412,36 @@ function BannersTab() {
                   </div>
                   <p className="text-[11px] text-muted-foreground mt-0.5 truncate">Carousel header banner image</p>
                 </div>
+                {isEditMode ? (
+                  <div className="space-y-1.5">
+                    <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">When clicked, open</p>
+                    <BannerLinkPicker
+                      compact
+                      value={draftLinks[i] ?? (bannerLinks[i] || '')}
+                      disabled={savingLink === i}
+                      onChange={(v) => setDraftLinks((d) => ({ ...d, [i]: v }))}
+                    />
+                    {(draftLinks[i] ?? (bannerLinks[i] || '')) !== (bannerLinks[i] || '') && isValidBannerLink(draftLinks[i] ?? '') && (
+                      <button
+                        type="button"
+                        disabled={savingLink === i}
+                        onClick={async () => {
+                          setSavingLink(i);
+                          const ok = await setHeaderBannerLink(i, draftLinks[i] ?? '');
+                          setSavingLink(null);
+                          if (ok) setDraftLinks((d) => { const n = { ...d }; delete n[i]; return n; });
+                        }}
+                        className="px-3 py-1 bg-primary text-primary-foreground rounded-lg text-[11px] font-bold cursor-pointer hover:opacity-90 disabled:opacity-50"
+                      >
+                        {savingLink === i ? 'Saving...' : 'Save link'}
+                      </button>
+                    )}
+                  </div>
+                ) : (
+                  <p className="text-[11px] text-muted-foreground truncate">
+                    Opens: {bannerLinks[i] ? (BANNER_LINK_PAGES.find((p) => p.value === bannerLinks[i])?.label || bannerLinks[i]) : 'Home page'}
+                  </p>
+                )}
                 {isEditMode && (
                   <button
                     type="button"
@@ -4592,8 +4697,10 @@ function FeesTab() {
 
 // ============ ORGANIZER CONTACT & SOCIALS TAB ============
 function OrganizerContactTab() {
-  const { eventPage, updateEventFields, eventPageMode, mentors } = useAppStore();
+  const { eventPage, updateEventFields, eventPageMode, mentors, user } = useAppStore();
   const isEditMode = eventPageMode === 'edit';
+  // Only admins choose which mentor is assigned to the conference.
+  const isAdmin = user?.role === 'admin';
   const contact: any = (eventPage as any)?.organizerContact || {};
   const [selectedMentor, setSelectedMentor] = useState<string>(contact.name || '');
   const [form, setForm] = useState({
@@ -4648,7 +4755,7 @@ function OrganizerContactTab() {
 
   const handleSave = async () => {
     setSaving(true);
-    const mentorMatch = mentorTouchedRef.current
+    const mentorMatch = isAdmin && mentorTouchedRef.current
       ? mentors.find((m: any) => m.fullName === selectedMentor || m.username === selectedMentor)
       : null;
     await updateEventFields({
@@ -4714,30 +4821,32 @@ function OrganizerContactTab() {
       </div>
 
       <div className="bg-muted/30 border border-foreground/10 rounded-xl p-5 space-y-5">
-        <div>
-          <label className="text-xs font-bold uppercase tracking-wider text-muted-foreground mb-1 block">Select Mentor</label>
-          <select
-            value={selectedMentor}
-            onChange={(e) => handleMentorSelect(e.target.value)}
-            className="w-full px-3 py-2 bg-background border border-foreground/10 rounded-lg text-sm"
-          >
-            <option value="">— Select a mentor —</option>
-            {mentors.map((m: any) => (
-              <option key={m.username || m._id} value={m.fullName || m.username}>
-                {m.fullName || m.username}
-              </option>
-            ))}
-          </select>
-        </div>
+        {isAdmin && (
+          <div>
+            <label className="text-xs font-bold uppercase tracking-wider text-muted-foreground mb-1 block">Select Mentor</label>
+            <select
+              value={selectedMentor}
+              onChange={(e) => handleMentorSelect(e.target.value)}
+              className="w-full px-3 py-2 bg-background border border-foreground/10 rounded-lg text-sm"
+            >
+              <option value="">— Select a mentor —</option>
+              {mentors.map((m: any) => (
+                <option key={m.username || m._id} value={m.fullName || m.username}>
+                  {m.fullName || m.username}
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
 
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
           <div>
             <label className="text-xs font-bold uppercase tracking-wider text-muted-foreground mb-1 block">Name</label>
-            <input value={form.name} onChange={e => setForm(p => ({ ...p, name: e.target.value }))} className="w-full px-3 py-2 bg-background border border-foreground/10 rounded-lg text-sm" readOnly={!!selectedMentor} />
+            <input value={form.name} onChange={e => setForm(p => ({ ...p, name: e.target.value }))} className="w-full px-3 py-2 bg-background border border-foreground/10 rounded-lg text-sm" />
           </div>
           <div>
             <label className="text-xs font-bold uppercase tracking-wider text-muted-foreground mb-1 block">Email</label>
-            <input type="email" value={form.email} onChange={e => setForm(p => ({ ...p, email: e.target.value }))} className="w-full px-3 py-2 bg-background border border-foreground/10 rounded-lg text-sm" readOnly={!!selectedMentor} />
+            <input type="email" value={form.email} onChange={e => setForm(p => ({ ...p, email: e.target.value }))} className="w-full px-3 py-2 bg-background border border-foreground/10 rounded-lg text-sm" />
           </div>
           <div>
             <label className="text-xs font-bold uppercase tracking-wider text-muted-foreground mb-1 block">Phone Number</label>

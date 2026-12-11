@@ -291,6 +291,7 @@ export interface Conference {
   logoUrl?: string;
   subjectImageUrl?: string;
   headerBanners?: string[];
+  headerBannerLinks?: string[];
   organizerContact?: { name: string; email: string; phone: string; website?: string; address?: string; country?: string };
   welcomeBannerTitle?: string;
   welcomeBannerDescription?: string;

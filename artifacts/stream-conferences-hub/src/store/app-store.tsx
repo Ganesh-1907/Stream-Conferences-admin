@@ -307,8 +307,9 @@ interface AppStoreValue {
   clearMedia: (kind: 'brochure' | 'banner' | 'logo') => void;
   handleHeaderBannerUpload: (file: File | null) => Promise<void>;
   removeHeaderBanner: (index: number) => void;
-  uploadHeaderBannerForEvent: (eventId: string, eventType: 'conference', file: File) => Promise<void>;
+  uploadHeaderBannerForEvent: (eventId: string, eventType: 'conference', file: File, link?: string) => Promise<void>;
   removeHeaderBannerForEvent: (eventId: string, eventType: 'conference', index: number) => Promise<void>;
+  setHeaderBannerLink: (index: number, link: string) => Promise<boolean>;
 
   // Blog fields
   blogTitle: string;
@@ -809,6 +810,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
         venueDetails: activeCohort.content?.venueDetails || null,
         program: Array.isArray(activeCohort.content?.program) ? activeCohort.content.program : [],
         headerBanners: Array.isArray(activeCohort.content?.headerBanners) ? activeCohort.content.headerBanners : [],
+        headerBannerLinks: Array.isArray(activeCohort.content?.headerBannerLinks) ? activeCohort.content.headerBannerLinks : [],
         welcomeBannerTitle: activeCohort.content?.welcomeBannerTitle || '',
         welcomeBannerDescription: activeCohort.content?.welcomeBannerDescription || '',
         themeColor: activeCohort.content?.themeColor || '',
@@ -2353,7 +2355,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
     }));
   };
 
-  const uploadHeaderBannerForEvent = async (eventId: string, eventType: 'conference', file: File) => {
+  const uploadHeaderBannerForEvent = async (eventId: string, eventType: 'conference', file: File, link: string = '') => {
     if (!file || !user || !eventId) return;
     try {
       const compressed = await compressImage(file);
@@ -2366,21 +2368,15 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
       });
       if (!res.ok) throw new Error('Upload failed');
       const data = await res.json();
-      const currentBanners = (eventPage as any)?.headerBanners || [];
-      const updatedBanners = [...currentBanners, data.url];
-      const ep = 'conferences';
-      const patchRes = await fetch(`${API_BASE}/${ep}/${eventId}`, {
-        method: 'PUT',
-        headers: {
-          'Content-Type': 'application/json',
-          'x-user-role': user.role,
-          'x-user-name': user.username,
-        },
-        body: JSON.stringify({ headerBanners: updatedBanners }),
+      const currentBanners: string[] = (eventPage as any)?.headerBanners || [];
+      const currentLinks: string[] = (eventPage as any)?.headerBannerLinks || [];
+      // Keep links index-aligned with banners (pad old banners that had no link yet).
+      const alignedLinks = currentBanners.map((_, i) => currentLinks[i] || '');
+      const ok = await updateEventFields({
+        headerBanners: [...currentBanners, data.url],
+        headerBannerLinks: [...alignedLinks, link.trim()],
       });
-      if (!patchRes.ok) throw new Error('Failed to update event header banners');
-      const updatedEvent = await patchRes.json();
-      setCurrentEvent(updatedEvent);
+      if (!ok) throw new Error('Failed to update event header banners');
       refreshData();
     } catch (err) {
       console.error('Upload event header banner error:', err);
@@ -2391,26 +2387,25 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
   const removeHeaderBannerForEvent = async (eventId: string, eventType: 'conference', index: number) => {
     if (!user || !eventId) return;
     try {
-      const currentBanners = (eventPage as any)?.headerBanners || [];
-      const updatedBanners = currentBanners.filter((_: any, i: number) => i !== index);
-      const ep = 'conferences';
-      const patchRes = await fetch(`${API_BASE}/${ep}/${eventId}`, {
-        method: 'PUT',
-        headers: {
-          'Content-Type': 'application/json',
-          'x-user-role': user.role,
-          'x-user-name': user.username,
-        },
-        body: JSON.stringify({ headerBanners: updatedBanners }),
+      const currentBanners: string[] = (eventPage as any)?.headerBanners || [];
+      const currentLinks: string[] = (eventPage as any)?.headerBannerLinks || [];
+      const ok = await updateEventFields({
+        headerBanners: currentBanners.filter((_, i) => i !== index),
+        headerBannerLinks: currentBanners.map((_, i) => currentLinks[i] || '').filter((_, i) => i !== index),
       });
-      if (!patchRes.ok) throw new Error('Failed to update event header banners');
-      const updatedEvent = await patchRes.json();
-      setCurrentEvent(updatedEvent);
+      if (!ok) throw new Error('Failed to update event header banners');
       refreshData();
     } catch (err) {
       console.error('Remove event header banner error:', err);
       alert('Failed to remove header banner');
     }
+  };
+
+  const setHeaderBannerLink = async (index: number, link: string): Promise<boolean> => {
+    const currentBanners: string[] = (eventPage as any)?.headerBanners || [];
+    const currentLinks: string[] = (eventPage as any)?.headerBannerLinks || [];
+    const next = currentBanners.map((_, i) => (i === index ? link.trim() : currentLinks[i] || ''));
+    return updateEventFields({ headerBannerLinks: next });
   };
 
   const handleBlogBannerUpload = async (file: File | null) => {
@@ -3320,6 +3315,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
     removeHeaderBanner,
     uploadHeaderBannerForEvent,
     removeHeaderBannerForEvent,
+    setHeaderBannerLink,
     blogTitle,
     setBlogTitle,
     blogLabel,
