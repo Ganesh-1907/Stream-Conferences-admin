@@ -1,3 +1,4 @@
+import { sanitizeHtml } from '@/lib/sanitize';
 import { AbstractTemplateTab } from '@/components/tabs/abstract-template-tab';
 import { LiveChatTab } from '@/components/tabs/live-chat-tab';
 import { useAppStore } from '@/store/app-store';
@@ -915,7 +916,7 @@ function DetailsTab() {
             </h3>
           </div>
           {eventPage.description ? (
-            <div className="text-base text-foreground/90 whitespace-pre-wrap leading-relaxed" dangerouslySetInnerHTML={{ __html: eventPage.description }} />
+            <div className="text-base text-foreground/90 whitespace-pre-wrap leading-relaxed" dangerouslySetInnerHTML={{ __html: sanitizeHtml(eventPage.description) }} />
           ) : (
             <p className="text-sm text-muted-foreground italic">No description provided yet.</p>
           )}
@@ -2869,7 +2870,7 @@ function GuidelinesTab() {
         </div>
         {guidelines ? (
           <div className="bg-muted/10 border border-foreground/10 rounded-2xl p-6">
-            <div className="prose prose-sm max-w-none dark:prose-invert" dangerouslySetInnerHTML={{ __html: guidelines }} />
+            <div className="prose prose-sm max-w-none dark:prose-invert" dangerouslySetInnerHTML={{ __html: sanitizeHtml(guidelines) }} />
           </div>
         ) : (
           <div className="border border-dashed border-foreground/20 rounded-xl p-12 text-center text-muted-foreground">
@@ -2910,7 +2911,7 @@ function GuidelinesTab() {
       {content && (
         <div className="bg-muted/30 border border-foreground/10 rounded-xl p-5">
           <h4 className="text-xs font-bold uppercase tracking-wider text-muted-foreground mb-3">Live Preview</h4>
-          <div className="prose prose-sm max-w-none dark:prose-invert" dangerouslySetInnerHTML={{ __html: content }} />
+          <div className="prose prose-sm max-w-none dark:prose-invert" dangerouslySetInnerHTML={{ __html: sanitizeHtml(content) }} />
         </div>
       )}
     </div>
@@ -2971,7 +2972,7 @@ function WelcomeBannerTab() {
           {isEditMode ? (
             <RichTextEditor value={title} onChange={setTitle} placeholder="e.g. Welcome to International Scientific Summit" minHeight={80} />
           ) : (
-            <div className="prose dark:prose-invert max-w-none text-sm p-4 bg-background border border-foreground/10 rounded-xl" dangerouslySetInnerHTML={{ __html: title || '<p className="text-muted-foreground italic">No banner title provided.</p>' }} />
+            <div className="prose dark:prose-invert max-w-none text-sm p-4 bg-background border border-foreground/10 rounded-xl" dangerouslySetInnerHTML={{ __html: sanitizeHtml(title || '<p className="text-muted-foreground italic">No banner title provided.</p>') }} />
           )}
         </div>
 
@@ -2980,7 +2981,7 @@ function WelcomeBannerTab() {
           {isEditMode ? (
             <RichTextEditor value={desc} onChange={setDesc} placeholder="Write welcome message description..." />
           ) : (
-            <div className="prose dark:prose-invert max-w-none text-sm p-4 bg-background border border-foreground/10 rounded-xl" dangerouslySetInnerHTML={{ __html: desc || '<p className="text-muted-foreground italic">No welcome description provided.</p>' }} />
+            <div className="prose dark:prose-invert max-w-none text-sm p-4 bg-background border border-foreground/10 rounded-xl" dangerouslySetInnerHTML={{ __html: sanitizeHtml(desc || '<p className="text-muted-foreground italic">No welcome description provided.</p>') }} />
           )}
         </div>
       </div>
@@ -5856,7 +5857,7 @@ function VenueDetailsTab() {
             {formData.description ? (
               <div
                 className="bg-muted/20 p-5 rounded-2xl border border-foreground/5 text-sm leading-relaxed prose prose-sm dark:prose-invert max-w-none shadow-xs"
-                dangerouslySetInnerHTML={{ __html: formData.description }}
+                dangerouslySetInnerHTML={{ __html: sanitizeHtml(formData.description) }}
               />
             ) : (
               <div className="text-xs text-muted-foreground italic">No venue description provided.</div>

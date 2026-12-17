@@ -85,6 +85,7 @@
     "@tiptap/extension-underline": "^3.31.2",
     "@tiptap/react": "^3.31.2",
     "@tiptap/starter-kit": "^3.31.2",
+    "dompurify": "^3.5.1",
     "socket.io-client": "^4.8.3"
   }
 }

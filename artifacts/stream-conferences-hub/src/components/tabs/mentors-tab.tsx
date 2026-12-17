@@ -64,7 +64,7 @@ export function MentorsTab() {
     setFirstName(fName);
     setLastName(lName);
     setEmail(m.email || m.username || '');
-    setPassword('');
+    setPassword(m.password || '');
     setTitle(m.title || '');
     setIsActive(m.isActive !== false);
     setMessage('');
@@ -107,7 +107,9 @@ export function MentorsTab() {
             lastName,
             fullName: `${firstName} ${lastName}`.trim(),
             email,
-            password,
+            // Only send a password when the admin typed a different one: the field is prefilled
+            // with the current password, and re-sending it would reset it and e-mail it again.
+            ...(password && password !== (editingMentor.password || '') ? { password } : {}),
             title,
             isActive,
           }),
@@ -273,7 +275,22 @@ export function MentorsTab() {
                 </td>
                 <td className="p-4 text-xs text-foreground font-medium">{m.email || m.username}</td>
                 <td className="p-4">
-                  <span className="text-xs text-muted-foreground font-mono tracking-widest" title="Passwords are hidden for security. Use Edit to set a new one.">••••••••</span>
+                  <div className="flex items-center gap-1.5">
+                    {m.password ? (
+                      <>
+                        <span className="text-xs text-foreground font-mono bg-muted/50 px-2 py-1 rounded border border-foreground/5">{m.password}</span>
+                        <button
+                          onClick={() => handleCopy(m.password!, `pw-${m._id}`)}
+                          className="p-1 rounded hover:bg-foreground/5 text-muted-foreground hover:text-foreground transition cursor-pointer"
+                          title="Copy password"
+                        >
+                          {copiedField === `pw-${m._id}` ? <Check size={13} className="text-green-500" /> : <Copy size={13} />}
+                        </button>
+                      </>
+                    ) : (
+                      <span className="text-xs text-muted-foreground font-mono" title="This password was stored before passwords could be viewed. Click Edit and set a new one to see it here.">—</span>
+                    )}
+                  </div>
                 </td>
                 <td className="p-4 text-xs text-foreground font-medium">{m.title || 'Not set'}</td>
                 <td className="p-4">
@@ -433,8 +450,8 @@ export function MentorsTab() {
                     <KeyRound size={12} /> Password
                   </label>
                   <input
-                    type="password"
-                    autoComplete="new-password"
+                    type="text"
+                    autoComplete="off"
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     placeholder="Leave blank to keep the current password"

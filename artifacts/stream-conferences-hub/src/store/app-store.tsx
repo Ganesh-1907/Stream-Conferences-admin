@@ -12,6 +12,7 @@ import {
 } from 'react';
 import { useLocation } from 'wouter';
 import { io, type Socket } from 'socket.io-client';
+import { getToken, setToken, clearToken, AUTH_EXPIRED_EVENT } from '@/lib/auth-session';
 import { API_BASE, SERVER_ORIGIN } from '@/lib/constants';
 import {
   compressImage,
@@ -473,6 +474,7 @@ function isSessionActive(now = Date.now()): boolean {
 function clearSession() {
   localStorage.removeItem(ADMIN_USER_KEY);
   localStorage.removeItem(ADMIN_SESSION_EXPIRES_KEY);
+  clearToken();
 }
 
 export function AppStoreProvider({ children }: { children: ReactNode }) {
@@ -481,7 +483,8 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
   // Session
   const [user, setUser] = useState<User | null>(() => {
     const saved = localStorage.getItem(ADMIN_USER_KEY);
-    if (!saved || !isSessionActive()) {
+    // A saved user without a login token (e.g. a session from before tokens existed) must sign in again.
+    if (!saved || !isSessionActive() || !getToken()) {
       clearSession();
       return null;
     }
@@ -1629,8 +1632,9 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
     if (!user) return;
     loadChatSessions();
 
+    // The server decides who we are from the signed login token (a role passed in the query is ignored).
     const socket = io(SERVER_ORIGIN, {
-      query: { role: user.role, username: user.username }
+      auth: (cb) => cb({ token: getToken() })
     });
     chatSocketRef.current = socket;
 
@@ -1779,6 +1783,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
 
       const data = await res.json();
       if (data.success && data.user) {
+        if (data.token) setToken(data.token);
         localStorage.setItem(ADMIN_USER_KEY, JSON.stringify(data.user));
         extendSession();
         setUser(data.user);
@@ -1796,6 +1801,18 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
     clearSession();
     setUser(null);
   };
+
+  // The API rejected a signed-in request with 401 (the login token expired or was revoked):
+  // go back to the sign-in screen instead of leaving a half-working console.
+  useEffect(() => {
+    const onExpired = () => {
+      clearSession();
+      setUser(null);
+      setLoginError('Your session has expired. Please sign in again.');
+    };
+    window.addEventListener(AUTH_EXPIRED_EVENT, onExpired);
+    return () => window.removeEventListener(AUTH_EXPIRED_EVENT, onExpired);
+  }, []);
 
   // Sliding 4-hour admin session: any interaction extends the window, idle expiry logs out.
   useEffect(() => {
