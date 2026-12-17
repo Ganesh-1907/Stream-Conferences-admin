@@ -1602,7 +1602,7 @@ function AbstractsTab() {
                   {abs.summary && <div className="mt-1 max-w-md whitespace-pre-wrap">{abs.summary}</div>}
                   {abs.abstractFile && (
                     <a href={mediaUrl(abs.abstractFile)} target="_blank" rel="noreferrer" className="mt-2 inline-flex items-center gap-1 text-secondary hover:underline">
-                      View PDF
+                      {/\.pdf$/i.test(abs.abstractFile) ? 'View PDF' : /\.docx?$/i.test(abs.abstractFile) ? 'Download Word file' : 'Download file'}
                     </a>
                   )}
                 </td>
